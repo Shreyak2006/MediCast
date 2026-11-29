@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException
+from psycopg.errors import UniqueViolation
 
 from ..db import get_connection
 from ..dependencies import get_admin_user
-from ..schemas import MemberResponse, PendingRequestResponse
+from ..schemas import MemberResponse, MemberUpdate, PendingRequestResponse
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -90,6 +91,43 @@ def reject_join_request(request_id: int, admin: dict = Depends(get_admin_user)):
             (request_id,),
         )
     return {"status": "ok"}
+
+
+@router.put("/members/{member_id}", response_model=MemberResponse)
+def update_member(
+    member_id: int, payload: MemberUpdate, admin: dict = Depends(get_admin_user)
+):
+    if member_id == admin["id"] and payload.role != "admin":
+        raise HTTPException(status_code=400, detail="You cannot change your own admin role")
+
+    role = "admin" if payload.role == "admin" else "staff"
+
+    with get_connection() as connection:
+        member = connection.execute(
+            "select id from users where id = %s and hospital_id = %s",
+            (member_id, admin["hospital_id"]),
+        ).fetchone()
+        if member is None:
+            raise HTTPException(status_code=404, detail="Member not found")
+
+        try:
+            updated = connection.execute(
+                """
+                update users set name = %s, email = %s, role = %s
+                where id = %s
+                returning id, name, email, role
+                """,
+                (payload.name, str(payload.email).lower(), role, member_id),
+            ).fetchone()
+        except UniqueViolation:
+            raise HTTPException(status_code=409, detail="An account with this email already exists")
+
+    return MemberResponse(
+        id=str(updated["id"]),
+        name=updated["name"],
+        email=updated["email"],
+        role="admin" if updated["role"] == "admin" else "member",
+    )
 
 
 @router.delete("/members/{member_id}", status_code=204)

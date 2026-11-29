@@ -7,9 +7,9 @@ type CoverStatusProps = {
 
 const TONES: Record<CoverLevel, string> = {
   good: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-  watch: 'bg-amber-50 text-amber-800 ring-amber-200',
+  watch: 'bg-amber-50 text-signal-low ring-signal-low/30',
   critical: 'bg-red-50 text-red-700 ring-red-200',
-  unknown: 'bg-slate-100 text-slate-700 ring-slate-200',
+  unknown: 'bg-paper text-ink ring-line',
 }
 
 function CoverStatus({ info, compact = false }: CoverStatusProps) {
@@ -20,9 +20,7 @@ function CoverStatus({ info, compact = false }: CoverStatusProps) {
       >
         <span className="truncate">{info.title}</span>
       </span>
-      <span
-        className={`tabular-data text-muted ${compact ? 'text-[11px]' : 'text-xs'}`}
-      >
+      <span className={`tabular-data text-muted ${compact ? 'text-[11px]' : 'text-xs'}`}>
         {info.detail}
       </span>
     </div>

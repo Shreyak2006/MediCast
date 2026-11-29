@@ -20,6 +20,7 @@ Rules (approved plan):
 """
 
 import json
+import math
 from pathlib import Path
 
 MODEL_PATH = Path(__file__).resolve().parent.parent / "data" / "cholera_model.json"
@@ -28,6 +29,11 @@ _SUPPORTED_STATUSES = frozenset(
     {"no_data", "insufficient_history", "complete", "partial"}
 )
 _BASELINE_SOURCE = "cholera_state_month_mean"
+
+# Placeholder conversion factors only; replace after clinical review.
+UNITS_PER_CASE = {
+    "Cholera medicines": 10,  # PLACEHOLDER - verify against WHO/hospital treatment guidelines
+}
 
 
 def _normalize_state(state):
@@ -172,7 +178,13 @@ _STATES = {_normalize_state(row["state"]): row for row in _MODEL["states"]}
 _MIN_TOTAL_OBSERVED = int(_MODEL["thresholds"]["min_total_observed_state_months"])
 
 
-def calculate_cholera(*, state: str | None, month: int) -> dict:
+def calculate_cholera(
+    *,
+    state: str | None,
+    month: int,
+    medicine: str = "Cholera medicines",
+    current_stock: int | None = None,
+) -> dict:
     state_key = _normalize_state(state)
     info = _STATES.get(state_key) if state_key else None
 
@@ -240,7 +252,7 @@ def calculate_cholera(*, state: str | None, month: int) -> dict:
                     f"{display_state}"
                 )
 
-    return {
+    result = {
         "status": status,
         "predicted_cases": predicted,
         "baseline_source": _BASELINE_SOURCE,
@@ -250,3 +262,11 @@ def calculate_cholera(*, state: str | None, month: int) -> dict:
         "coverage_pct": coverage_pct,
         "fallback_reason": reason,
     }
+
+    units_per_case = UNITS_PER_CASE.get(medicine)
+    if predicted is not None and units_per_case is not None:
+        result["target_stock"] = math.ceil(predicted * units_per_case)
+        if current_stock is not None:
+            result["shortfall"] = max(0, result["target_stock"] - current_stock)
+
+    return result

@@ -5,6 +5,7 @@ Runs without pytest: `python backend/tests/test_cholera_baseline.py`.
 
 import csv
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -157,6 +158,45 @@ def test_available_predicted_cases_not_null():
                 assert result["predicted_cases"] is not None
                 found = True
     assert found
+
+
+def test_cholera_target_stock_uses_units_per_case():
+    state, month, mean = _available_target()
+    factor = cholera_service.UNITS_PER_CASE["Cholera medicines"]
+    result = calculate_cholera(
+        state=state,
+        month=month,
+        medicine="Cholera medicines",
+    )
+    assert result["predicted_cases"] == mean
+    assert result["target_stock"] == math.ceil(mean * factor)
+    assert "shortfall" not in result
+
+
+def test_cholera_shortfall_zero_when_stock_exceeds_target():
+    state, month, mean = _available_target()
+    factor = cholera_service.UNITS_PER_CASE["Cholera medicines"]
+    target_stock = math.ceil(mean * factor)
+    result = calculate_cholera(
+        state=state,
+        month=month,
+        medicine="Cholera medicines",
+        current_stock=target_stock + 10,
+    )
+    assert result["target_stock"] == target_stock
+    assert result["shortfall"] == 0
+
+
+def test_cholera_without_current_stock_still_returns_target_stock():
+    state, month, _ = _available_target()
+    result = calculate_cholera(
+        state=state,
+        month=month,
+        medicine="Cholera medicines",
+    )
+    assert result["predicted_cases"] is not None
+    assert "target_stock" in result
+    assert "shortfall" not in result
 
 
 def test_dengue_unchanged():

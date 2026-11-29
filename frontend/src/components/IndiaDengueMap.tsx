@@ -26,9 +26,7 @@ function IndiaDengueMap({ month, selectedState }: IndiaDengueMapProps) {
   const max = Math.max(...data.map((item) => item.cases), 1)
   const top = [...data].sort((a, b) => b.cases - a.cases).slice(0, 5)
   const [activeState, setActiveState] = useState(
-    selectedState && casesByState.has(selectedState)
-      ? selectedState
-      : top[0]?.state,
+    selectedState && casesByState.has(selectedState) ? selectedState : top[0]?.state,
   )
 
   const activeCases = activeState ? (casesByState.get(activeState) ?? 0) : 0
@@ -38,9 +36,7 @@ function IndiaDengueMap({ month, selectedState }: IndiaDengueMapProps) {
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-medium text-muted">Demo data</p>
-          <h3 className="mt-1 text-base font-semibold text-ink">
-            Dengue signal across India
-          </h3>
+          <h3 className="mt-1 text-base font-semibold text-ink">Dengue signal across India</h3>
           <p className="mt-1 text-xs text-muted">{month.fullLabel}</p>
         </div>
         <div className="text-right">
@@ -100,9 +96,9 @@ function IndiaDengueMap({ month, selectedState }: IndiaDengueMapProps) {
                 <button
                   type="button"
                   onClick={() => setActiveState(item.state)}
-                  className={`flex w-full items-baseline justify-between gap-2 rounded px-1.5 py-1 text-left text-xs transition-colors focus:ring-2 focus:ring-brand-200 focus:outline-none motion-reduce:transition-none ${
+                  className={`flex w-full items-baseline justify-between gap-2 rounded px-1.5 py-1 text-left text-xs transition-colors focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none ${
                     activeState === item.state
-                      ? 'bg-brand-50 text-brand-800'
+                      ? 'bg-accent-soft text-accent'
                       : 'text-ink hover:bg-canvas'
                   }`}
                 >
@@ -110,9 +106,7 @@ function IndiaDengueMap({ month, selectedState }: IndiaDengueMapProps) {
                     <span className="tabular-data w-3 text-muted">{index + 1}</span>
                     <span className="truncate">{item.state}</span>
                   </span>
-                  <span className="tabular-data font-medium">
-                    {formatNumber(item.cases)}
-                  </span>
+                  <span className="tabular-data font-medium">{formatNumber(item.cases)}</span>
                 </button>
               </li>
             ))}
@@ -120,7 +114,7 @@ function IndiaDengueMap({ month, selectedState }: IndiaDengueMapProps) {
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
         <div className="flex items-center gap-2 text-xs text-muted">
           <span>Low</span>
           <span className="flex" aria-hidden="true">

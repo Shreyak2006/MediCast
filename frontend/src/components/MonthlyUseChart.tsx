@@ -10,7 +10,7 @@ import {
 } from 'recharts'
 import type { MonthOption } from '../data/demoAnalytics'
 import { getMedicineUse } from '../data/demoAnalytics'
-import { formatNumber, formatPercent } from '../lib/format'
+import { formatNumber } from '../lib/format'
 
 type MonthlyUseChartProps = {
   month: MonthOption
@@ -19,9 +19,9 @@ type MonthlyUseChartProps = {
 
 const COLORS = ['#0f766e', '#b45309']
 
-function formatChange(change: number) {
-  if (Math.abs(change) < 0.5) return 'No change'
-  return `${change > 0 ? '+' : '−'}${formatPercent(Math.abs(change), 0)}`
+function formatDelta(delta: number) {
+  if (delta === 0) return 'No change'
+  return `${delta > 0 ? '+' : '−'}${formatNumber(Math.abs(delta))} vs last month`
 }
 
 function MonthlyUseChart({ month, medicines }: MonthlyUseChartProps) {
@@ -36,7 +36,7 @@ function MonthlyUseChart({ month, medicines }: MonthlyUseChartProps) {
             Medicine use · {month.fullLabel}
           </h3>
         </div>
-        <span className="mt-1 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-800 ring-1 ring-inset ring-brand-100">
+        <span className="mt-1 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent ring-1 ring-inset ring-accent/20">
           Last month
         </span>
       </div>
@@ -60,10 +60,7 @@ function MonthlyUseChart({ month, medicines }: MonthlyUseChartProps) {
             />
             <Tooltip
               cursor={{ fill: '#f5f7f6' }}
-              formatter={(value) => [
-                `${formatNumber(Number(value))} units`,
-                'Used',
-              ]}
+              formatter={(value) => [`${formatNumber(Number(value))} units`, 'Used']}
               contentStyle={{
                 borderRadius: 10,
                 border: '1px solid #e2e8f0',
@@ -86,7 +83,7 @@ function MonthlyUseChart({ month, medicines }: MonthlyUseChartProps) {
         </ResponsiveContainer>
       </div>
 
-      <ul className="mt-4 space-y-2 border-t border-slate-200 pt-4 text-sm">
+      <ul className="mt-4 space-y-2 border-t border-line pt-4 text-sm">
         {data.map((item, index) => (
           <li key={item.medicine} className="flex items-center justify-between gap-3">
             <span className="flex min-w-0 items-center gap-2 text-ink">
@@ -98,7 +95,7 @@ function MonthlyUseChart({ month, medicines }: MonthlyUseChartProps) {
               <span className="truncate">{item.medicine}</span>
             </span>
             <span className="tabular-data shrink-0 text-muted">
-              {formatNumber(item.units)} units · {formatChange(item.change)}
+              {formatNumber(item.units)} units · {formatDelta(item.delta)}
             </span>
           </li>
         ))}

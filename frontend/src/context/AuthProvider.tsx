@@ -1,10 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
+import * as adminApi from '../api/admin'
 import * as authApi from '../api/auth'
 import { getToken, setToken } from '../api/http'
 import * as organizationApi from '../api/organizations'
 import { AuthContext } from './auth'
-import type { AuthState, CreateOrganizationInput } from './auth'
+import type {
+  AuthState,
+  CreateOrganizationInput,
+  MemberUpdateInput,
+  OrganizationUpdateInput,
+  PasswordChangeInput,
+  UserUpdateInput,
+} from './auth'
 
 const EMPTY_STATE: AuthState = {
   user: null,
@@ -87,6 +95,23 @@ function AuthProvider({ children }: { children: ReactNode }) {
     setState(await organizationApi.joinOrganization(code))
   }
 
+  async function updateProfile(input: UserUpdateInput) {
+    setState(await authApi.updateProfile(input))
+  }
+
+  async function changePassword(input: PasswordChangeInput) {
+    await authApi.changePassword(input)
+  }
+
+  async function updateOrganization(input: OrganizationUpdateInput) {
+    setState(await organizationApi.updateOrganization(input))
+  }
+
+  async function updateMember(memberId: string, input: MemberUpdateInput) {
+    await adminApi.updateMember(memberId, input)
+    await refresh()
+  }
+
   async function removeMember(memberId: string) {
     await organizationApi.removeMember(memberId)
     await refresh()
@@ -114,6 +139,10 @@ function AuthProvider({ children }: { children: ReactNode }) {
         createOrganization,
         joinOrganization,
         refresh,
+        updateProfile,
+        changePassword,
+        updateOrganization,
+        updateMember,
         removeMember,
         leaveOrganization,
         logout,

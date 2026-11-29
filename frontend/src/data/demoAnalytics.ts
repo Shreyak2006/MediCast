@@ -13,7 +13,7 @@ export type MedicineUsePoint = {
   medicine: string
   units: number
   previous: number
-  change: number
+  delta: number
 }
 
 export type StateCasePoint = {
@@ -50,8 +50,8 @@ const MONTH_LABELS = [
 const MONTH_FACTORS = [0.72, 0.66, 0.82, 1.02, 1.24, 1.48, 1.82, 2.08, 1.72, 1.26, 0.92, 0.76]
 
 const MEDICINE_PATTERNS: Record<string, number[]> = {
-  'TB medicines': [96, 108, 101, 118, 112, 124, 116, 130, 122, 128, 119, 126],
   'Dengue medicines': [44, 38, 52, 70, 96, 132, 168, 184, 152, 114, 78, 56],
+  'Cholera medicines': [30, 26, 34, 48, 72, 110, 150, 165, 130, 82, 48, 34],
 }
 
 const STATES: { name: string; id: string; baseline: number }[] = [
@@ -103,8 +103,7 @@ const STATE_ALIASES: Record<string, string> = {
   'daman & diu': 'Daman and Diu',
 }
 
-const AVERAGE_BASELINE =
-  STATES.reduce((sum, state) => sum + state.baseline, 0) / STATES.length
+const AVERAGE_BASELINE = STATES.reduce((sum, state) => sum + state.baseline, 0) / STATES.length
 
 function padMonth(month: number) {
   return String(month).padStart(2, '0')
@@ -151,28 +150,22 @@ function generatedPattern(medicine: string) {
     hash = (hash * 31 + character.charCodeAt(0)) % 997
   }
 
-  return MONTH_FACTORS.map(
-    (factor, index) => Math.round((42 + ((hash + index * 23) % 70)) * factor),
+  return MONTH_FACTORS.map((factor, index) =>
+    Math.round((42 + ((hash + index * 23) % 70)) * factor),
   )
 }
 
-export function getMedicineUse(
-  monthKey: string,
-  medicines?: string[],
-): MedicineUsePoint[] {
+export function getMedicineUse(monthKey: string, medicines?: string[]): MedicineUsePoint[] {
   const names = medicines?.length ? medicines : Object.keys(MEDICINE_PATTERNS)
-  const previousKey = makeMonthKey(
-    yearNumber(monthKey),
-    monthIndex(monthKey) - 1,
-  )
+  const previousKey = makeMonthKey(yearNumber(monthKey), monthIndex(monthKey) - 1)
 
   return names.map((medicine) => {
     const pattern = MEDICINE_PATTERNS[medicine] ?? generatedPattern(medicine)
     const units = pattern[monthIndex(monthKey)]
     const previous = pattern[monthIndex(previousKey)]
-    const change = previous > 0 ? ((units - previous) / previous) * 100 : 0
+    const delta = units - previous
 
-    return { medicine, units, previous, change }
+    return { medicine, units, previous, delta }
   })
 }
 
@@ -193,16 +186,14 @@ export function getSeasonality(
 ): SeasonalitySeries {
   const normalized = stateName?.trim().toLowerCase() ?? ''
   const alias = STATE_ALIASES[normalized] ?? stateName?.trim()
-  const match = STATES.find(
-    (state) => state.name.toLowerCase() === alias?.toLowerCase(),
-  )
+  const match = STATES.find((state) => state.name.toLowerCase() === alias?.toLowerCase())
   const casesFor = (monthKey: string) => {
     if (!match) {
       return Math.round(AVERAGE_BASELINE * MONTH_FACTORS[monthIndex(monthKey)])
     }
     return (
-      getStateCases(monthKey).find((item) => item.state === match.name)
-        ?.cases ?? Math.round(match.baseline * MONTH_FACTORS[monthIndex(monthKey)])
+      getStateCases(monthKey).find((item) => item.state === match.name)?.cases ??
+      Math.round(match.baseline * MONTH_FACTORS[monthIndex(monthKey)])
     )
   }
 

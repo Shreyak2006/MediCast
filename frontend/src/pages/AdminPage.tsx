@@ -1,19 +1,115 @@
 import { useEffect, useState } from 'react'
+import { acceptRequest, fetchPendingRequests, rejectRequest } from '../api/admin'
 import {
-  acceptRequest,
-  fetchPendingRequests,
-  rejectRequest,
-} from '../api/admin'
-import type { PendingRequest } from '../context/auth'
-import type { AuthMember } from '../context/auth'
+  Button,
+  IconButton,
+  Input,
+  Notice,
+  PageHeader,
+  Panel,
+  Select,
+  StatusBadge,
+} from '../components/ui'
+import type { AuthMember, PendingRequest } from '../context/auth'
 import { useAuth } from '../context/useAuth'
 
+type Draft = { name: string; email: string; role: 'admin' | 'member' }
+
+function UserPlusIcon() {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      className="h-4 w-4"
+      aria-hidden="true"
+    >
+      <circle cx="8" cy="7" r="3" />
+      <path strokeLinecap="round" d="M2.5 16.5a5.5 5.5 0 0 1 11 0M15 7v6M12 10h6" />
+    </svg>
+  )
+}
+
+function PencilIcon() {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      className="h-4 w-4"
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="m13.2 3.8 3 3M4 16l.9-3.6L13.9 4a1.4 1.4 0 0 1 2 0l.1.1a1.4 1.4 0 0 1 0 2L7 14.5 3.4 15.5 4 16Z"
+      />
+    </svg>
+  )
+}
+
+function TrashIcon() {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      className="h-4 w-4"
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M4 6h12M8 6V4.5h4V6m-7 0 .7 10h8.6L15 6M9 9v5m2-5v5"
+      />
+    </svg>
+  )
+}
+
+function CheckIcon() {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      className="h-4 w-4"
+      aria-hidden="true"
+    >
+      <path strokeLinecap="round" strokeLinejoin="round" d="m4 10.5 4 4 8-9" />
+    </svg>
+  )
+}
+
+function CloseIcon() {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      className="h-4 w-4"
+      aria-hidden="true"
+    >
+      <path strokeLinecap="round" d="m5 5 10 10M15 5 5 15" />
+    </svg>
+  )
+}
+
 function AdminPage() {
-  const { organization, user, members, refresh, removeMember } = useAuth()
+  const { organization, user, members, refresh, updateMember, removeMember } = useAuth()
 
   const [pendingRequests, setPendingRequests] = useState<PendingRequest[]>([])
+  const [isRequestsOpen, setIsRequestsOpen] = useState(false)
   const [busyRequestIds, setBusyRequestIds] = useState<string[]>([])
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [draft, setDraft] = useState<Draft>({ name: '', email: '', role: 'member' })
+  const [busyMemberId, setBusyMemberId] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
 
   useEffect(() => {
     let cancelled = false
@@ -38,24 +134,86 @@ function AdminPage() {
     }
   }, [])
 
+  useEffect(() => {
+    if (!isRequestsOpen) return
+
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setIsRequestsOpen(false)
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+
+    return () => {
+      document.body.style.overflow = previousOverflow
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isRequestsOpen])
+
   function isCurrentUser(member: AuthMember) {
-    return member.email.toLowerCase() === user?.email.toLowerCase()
+    return member.id === user?.id || member.email.toLowerCase() === user?.email.toLowerCase()
+  }
+
+  function startEditing(member: AuthMember) {
+    setError('')
+    setSuccess('')
+    setIsRequestsOpen(false)
+    setEditingId(member.id)
+    setDraft({ name: member.name, email: member.email, role: member.role })
+  }
+
+  function cancelEditing() {
+    setEditingId(null)
+    setError('')
+  }
+
+  async function handleUpdateMember(memberId: string) {
+    setError('')
+    setSuccess('')
+
+    if (!draft.name.trim() || !draft.email.trim()) {
+      setError('Name and email are required.')
+      return
+    }
+
+    setBusyMemberId(memberId)
+    try {
+      await updateMember(memberId, {
+        name: draft.name.trim(),
+        email: draft.email.trim(),
+        role: draft.role,
+      })
+      setEditingId(null)
+      setSuccess('Member details saved.')
+    } catch (updateError) {
+      setError(
+        updateError instanceof Error ? updateError.message : 'Unable to update member details.',
+      )
+    } finally {
+      setBusyMemberId(null)
+    }
   }
 
   async function handleRemoveMember(member: AuthMember) {
+    setError('')
+    setSuccess('')
+
     if (window.confirm(`Remove ${member.name} from the organization?`)) {
       try {
         await removeMember(member.id)
+        setSuccess(`${member.name} was removed.`)
       } catch {
         setError(`Unable to remove ${member.name}.`)
       }
     }
   }
 
-  async function handleRequest(
-    request: PendingRequest,
-    action: 'accept' | 'reject',
-  ) {
+  async function handleRequest(request: PendingRequest, action: 'accept' | 'reject') {
+    setError('')
     setBusyRequestIds((current) => [...current, request.id])
 
     try {
@@ -66,87 +224,248 @@ function AdminPage() {
         await rejectRequest(request.id)
       }
 
-      setPendingRequests((current) =>
-        current.filter((item) => item.id !== request.id),
+      setPendingRequests((current) => current.filter((item) => item.id !== request.id))
+      setSuccess(
+        action === 'accept'
+          ? `${request.name} joined the organization.`
+          : `Request from ${request.name} rejected.`,
       )
     } catch {
       setError(`Unable to ${action} the request from ${request.name}.`)
     } finally {
-      setBusyRequestIds((current) =>
-        current.filter((id) => id !== request.id),
-      )
+      setBusyRequestIds((current) => current.filter((id) => id !== request.id))
     }
   }
 
+  const requestCount = pendingRequests.length
+  const requestLabel = requestCount === 1 ? '1 join request' : `${requestCount} join requests`
+
   return (
     <section className="space-y-6">
-      <div>
-        <p className="text-xs font-medium uppercase tracking-[0.16em] text-brand-800">Administration</p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink">Admin Panel</h1>
-        <p className="mt-2 text-sm leading-6 text-muted">Manage your organization, join requests, and members.</p>
-      </div>
+      <PageHeader
+        kicker="Administration"
+        title="Members"
+        description={`People with access to ${organization?.name ?? 'your organization'}.`}
+        actions={
+          <div className="relative">
+            <IconButton
+              label={requestCount > 0 ? `${requestLabel} pending` : requestLabel}
+              onClick={() => {
+                setError('')
+                setSuccess('')
+                setIsRequestsOpen((current) => !current)
+              }}
+              aria-expanded={isRequestsOpen}
+              aria-controls="join-requests-panel"
+            >
+              <UserPlusIcon />
+            </IconButton>
+            {requestCount > 0 && (
+              <span
+                aria-hidden="true"
+                className="tabular-data absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-white ring-2 ring-paper"
+              >
+                {requestCount}
+              </span>
+            )}
+          </div>
+        }
+      />
 
-      {error && (
-        <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200">
-          {error}
-        </p>
+      {error && <Notice type="error">{error}</Notice>}
+      {success && <Notice type="success">{success}</Notice>}
+
+      {isRequestsOpen && (
+        <>
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 z-40 bg-ink/30 backdrop-blur-sm"
+            onClick={() => setIsRequestsOpen(false)}
+          />
+          <div
+            id="join-requests-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Join requests"
+            className="fixed left-1/2 top-16 z-50 max-h-[calc(100vh-5rem)] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 overflow-y-auto rounded-lg shadow-panel sm:top-20 sm:max-h-[calc(100vh-6rem)]"
+          >
+            <Panel
+              title="Join requests"
+              description="People who asked to join using your organization code."
+              actions={
+                <IconButton
+                  label="Close join requests"
+                  onClick={() => setIsRequestsOpen(false)}
+                  autoFocus
+                >
+                  <CloseIcon />
+                </IconButton>
+              }
+            >
+              {requestCount === 0 ? (
+                <p className="text-sm text-muted">No requests to join right now.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Name</th>
+                        <th scope="col">Email</th>
+                        <th scope="col">Requested</th>
+                        <th scope="col" className="text-right">
+                          Action
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pendingRequests.map((request) => {
+                        const isBusy = busyRequestIds.includes(request.id)
+
+                        return (
+                          <tr key={request.id}>
+                            <td className="font-medium text-ink">{request.name}</td>
+                            <td className="text-muted">{request.email}</td>
+                            <td className="tabular-data text-muted">{request.requestedAt}</td>
+                            <td className="text-right">
+                              <div className="flex justify-end gap-2">
+                                <Button
+                                  onClick={() => handleRequest(request, 'accept')}
+                                  disabled={isBusy}
+                                >
+                                  Accept
+                                </Button>
+                                <Button
+                                  variant="secondary"
+                                  onClick={() => handleRequest(request, 'reject')}
+                                  disabled={isBusy}
+                                >
+                                  Reject
+                                </Button>
+                              </div>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Panel>
+          </div>
+        </>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200/70 bg-white/80 p-5 shadow-panel">
-          <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">Organization</p>
-          <p className="mt-2 text-lg font-semibold text-ink">{organization?.name}</p>
-        </div>
-        <div className="rounded-2xl border border-slate-200/70 bg-white/80 p-5 shadow-panel">
-          <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">Organization code</p>
-          <p className="mt-2 font-mono text-lg font-semibold tracking-wider text-brand-800">{organization?.code}</p>
-        </div>
-      </div>
-
-      <div>
-        <h2 className="text-lg font-semibold text-ink">Pending Requests</h2>
-        <p className="mt-1 text-sm text-muted">People who requested to join with your organization code.</p>
-
-        <div className="mt-3 overflow-x-auto rounded-2xl border border-slate-200/70 bg-white/80 shadow-panel">
-          {pendingRequests.length === 0 ? (
-            <p className="px-5 py-5 text-sm text-muted">No pending requests.</p>
-          ) : (
-            <table className="min-w-full text-left text-sm">
-              <thead className="bg-slate-50/80 text-xs uppercase tracking-[0.08em] text-muted">
+      <Panel
+        title="Member list"
+        description="Use the icons to edit names, email addresses, and roles."
+      >
+        {members.length === 0 ? (
+          <p className="text-sm text-muted">No members in this organization.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="data-table">
+              <thead>
                 <tr>
-                  <th scope="col" className="px-5 py-3 font-medium">Name</th>
-                  <th scope="col" className="px-5 py-3 font-medium">Email</th>
-                  <th scope="col" className="px-5 py-3 font-medium">Requested</th>
-                  <th scope="col" className="px-5 py-3 text-right font-medium">Action</th>
+                  <th scope="col">Name</th>
+                  <th scope="col">Email</th>
+                  <th scope="col">Role</th>
+                  <th scope="col" className="text-right">
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200/70">
-                {pendingRequests.map((request) => {
-                  const isBusy = busyRequestIds.includes(request.id)
+              <tbody>
+                {members.map((member) => {
+                  const isSelf = isCurrentUser(member)
+                  const isEditing = editingId === member.id
 
                   return (
-                    <tr key={request.id} className="transition-colors hover:bg-slate-50/50 motion-reduce:transition-none">
-                      <td className="px-5 py-3.5 font-medium text-ink">{request.name}</td>
-                      <td className="px-5 py-3.5 text-muted">{request.email}</td>
-                      <td className="px-5 py-3.5 text-muted">{request.requestedAt}</td>
-                      <td className="px-5 py-3.5 text-right">
+                    <tr key={member.id}>
+                      <td className="font-medium text-ink">
+                        {isEditing ? (
+                          <Input
+                            aria-label={`Name for ${member.name}`}
+                            value={draft.name}
+                            onChange={(event) =>
+                              setDraft((current) => ({ ...current, name: event.target.value }))
+                            }
+                          />
+                        ) : (
+                          member.name
+                        )}
+                      </td>
+                      <td className="text-muted">
+                        {isEditing ? (
+                          <Input
+                            aria-label={`Email for ${member.name}`}
+                            type="email"
+                            value={draft.email}
+                            onChange={(event) =>
+                              setDraft((current) => ({ ...current, email: event.target.value }))
+                            }
+                          />
+                        ) : (
+                          member.email
+                        )}
+                      </td>
+                      <td>
+                        {isEditing ? (
+                          <Select
+                            aria-label={`Role for ${member.name}`}
+                            value={draft.role}
+                            onChange={(event) =>
+                              setDraft((current) => ({
+                                ...current,
+                                role: event.target.value as Draft['role'],
+                              }))
+                            }
+                            disabled={isSelf}
+                          >
+                            <option value="member">Member</option>
+                            <option value="admin">Admin</option>
+                          </Select>
+                        ) : (
+                          <StatusBadge tone={member.role === 'admin' ? 'positive' : 'neutral'}>
+                            {member.role}
+                          </StatusBadge>
+                        )}
+                      </td>
+                      <td className="text-right">
                         <div className="flex justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleRequest(request, 'accept')}
-                            disabled={isBusy}
-                            className="rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
-                          >
-                            Accept
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleRequest(request, 'reject')}
-                            disabled={isBusy}
-                            className="rounded-lg border border-slate-300/80 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
-                          >
-                            Reject
-                          </button>
+                          {isEditing ? (
+                            <>
+                              <IconButton
+                                label={`Save changes for ${member.name}`}
+                                onClick={() => handleUpdateMember(member.id)}
+                                disabled={busyMemberId === member.id}
+                              >
+                                <CheckIcon />
+                              </IconButton>
+                              <IconButton label="Cancel editing" onClick={cancelEditing}>
+                                <CloseIcon />
+                              </IconButton>
+                            </>
+                          ) : (
+                            <>
+                              <IconButton
+                                label={`Edit ${member.name}`}
+                                onClick={() => startEditing(member)}
+                                disabled={busyMemberId !== null}
+                              >
+                                <PencilIcon />
+                              </IconButton>
+                              <IconButton
+                                label={
+                                  isSelf ? 'You cannot remove yourself' : `Remove ${member.name}`
+                                }
+                                tone="danger"
+                                onClick={() => handleRemoveMember(member)}
+                                disabled={isSelf || busyMemberId !== null}
+                              >
+                                <TrashIcon />
+                              </IconButton>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -154,57 +473,11 @@ function AdminPage() {
                 })}
               </tbody>
             </table>
-          )}
-        </div>
-      </div>
-
-      <div>
-        <h2 className="text-lg font-semibold text-ink">Members</h2>
-        <p className="mt-1 text-sm text-muted">Remove members who should no longer have access.</p>
-
-        <div className="mt-3 overflow-x-auto rounded-2xl border border-slate-200/70 bg-white/80 shadow-panel">
-          <table className="min-w-full text-left text-sm">
-            <thead className="bg-slate-50/80 text-xs uppercase tracking-[0.08em] text-muted">
-              <tr>
-                <th scope="col" className="px-5 py-3 font-medium">Name</th>
-                <th scope="col" className="px-5 py-3 font-medium">Email</th>
-                <th scope="col" className="px-5 py-3 font-medium">Role</th>
-                <th scope="col" className="px-5 py-3 text-right font-medium">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200/70">
-              {members.map((member) => {
-                const isSelf = isCurrentUser(member)
-
-                return (
-                  <tr key={member.id} className="transition-colors hover:bg-slate-50/50 motion-reduce:transition-none">
-                    <td className="px-5 py-3.5 font-medium text-ink">{member.name}</td>
-                    <td className="px-5 py-3.5 text-muted">{member.email}</td>
-                    <td className="px-5 py-3.5">
-                      <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium capitalize text-slate-700 ring-1 ring-inset ring-slate-200">
-                        {member.role}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveMember(member)}
-                        disabled={isSelf}
-                        title={isSelf ? 'You cannot remove yourself' : undefined}
-                        className="rounded-lg border border-slate-300/80 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
-                      >
-                        Remove
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
+          </div>
+        )}
+      </Panel>
     </section>
-  );
+  )
 }
 
 export default AdminPage

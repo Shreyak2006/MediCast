@@ -16,7 +16,7 @@ function RequireAuth() {
   const { user, isLoading } = useAuth()
 
   if (isLoading) {
-    return <p className="px-6 py-10 text-slate-600">Loading…</p>
+    return <p className="px-6 py-10 text-muted">Loading…</p>
   }
 
   if (!user) {
@@ -74,10 +74,7 @@ function App() {
               <Route path="inventory" element={<InventoryPage />} />
               <Route path="calculator" element={<CalculatorPage />} />
               <Route path="profile" element={<ProfilePage />} />
-              <Route
-                path="organization-info"
-                element={<OrganizationInfoPage />}
-              />
+              <Route path="organization-info" element={<OrganizationInfoPage />} />
 
               <Route element={<AdminOnly />}>
                 <Route path="admin" element={<AdminPage />} />

@@ -12,6 +12,8 @@ MediCast/
 └── project_context/    # This documentation
 ```
 
+The approved implementation plan for Profile update history logs, the new Settings page, and dark mode lives in [`PLAN_update_history_settings_theme.md`](PLAN_update_history_settings_theme.md).
+
 The important boundary is:
 
 - `dataProcessing/` produces the trained dengue model and the latest rainfall table.
@@ -392,8 +394,8 @@ The function returns:
 
 - `CalculationResult`
   - `status`
-  - optional numeric fields returned by the dengue calculation
-  - optional `baseline_source`, `adjustment_applied`, and `capped`
+  - optional numeric fields returned by the dengue and cholera calculations (`target_stock`, `shortfall`, `predicted_cases`, `observations`, `coverage_pct`)
+  - optional `baseline_source`, `adjustment_applied`, `capped`, and `fallback_reason`
 
 For the database-backed features, `schemas.py` also defines:
 
@@ -401,6 +403,7 @@ For the database-backed features, `schemas.py` also defines:
 - `UserResponse`, `OrganizationResponse`, `MemberResponse`, `PendingRequestResponse`
 - `AuthState` (`user`, `organization`, `role`, `members`, `pending_join_code`) and `AuthResponse` (adds `token`)
 - `OrganizationCreate` (`name`, `state`, `district`, `pincode`, `hospital_type`) and `JoinRequestCreate` (`code`)
+- `UserUpdate` (`name`, `email`), `PasswordChange` (`current_password`, `new_password`), `OrganizationUpdate` (all create fields plus `code`), and `MemberUpdate` (`name`, `email`, `role`)
 
 ### 3.6 `/api/calculate` route
 
@@ -410,7 +413,8 @@ The route in `routers/calculate.py`:
 2. If `rain_prev_departure` is not supplied and `state` is present, calls `get_rain_prev_departure(state, current_year, month)` to fill it automatically.
 3. Calls the dispatcher in `services/index.py`.
 4. For `medicine == "Dengue medicines"`, the dispatcher calls `calculate_dengue` and returns the dengue result.
-5. For any other medicine, it returns exactly `{"status": "received"}` as before.
+5. For `medicine == "Cholera medicines"`, the dispatcher calls `calculate_cholera` with `medicine` and `current_stock`; it returns case-based `target_stock` and, when `current_stock` is supplied, `shortfall`.
+6. For any other medicine, it returns exactly `{"status": "received"}` as before.
 
 An explicit `rain_prev_departure` from the request always wins over the automatic lookup.
 
@@ -442,6 +446,11 @@ Example response:
   "capped": false
 }
 ```
+
+Cholera does not use `yearly_sales` or `days`. Its `target_stock` is
+`ceil(predicted_cases × UNITS_PER_CASE[medicine])`, and `shortfall` is returned
+only when `current_stock` is supplied. The values in `UNITS_PER_CASE` are
+PLACEHOLDER values pending verification against WHO/hospital treatment guidelines.
 
 ### 3.7 Inventory endpoints
 
@@ -544,14 +553,18 @@ The backend reads the connection string from the `DATABASE_URL` environment vari
 | `POST` | `/api/auth/login` | Public | Verify password and issue a session |
 | `POST` | `/api/auth/logout` | Token | Delete the session row |
 | `GET` | `/api/auth/me` | Token | Restore the current auth state |
+| `PUT` | `/api/auth/me` | Token | Update your own name and email |
+| `POST` | `/api/auth/change-password` | Token | Verify the current password and set a new one |
 | `POST` | `/api/organizations` | Token, no org | Create a hospital from the form, make the creator admin, return the join code |
 | `POST` | `/api/organizations/join` | Token, no org | Verify a code and create a pending join request |
 | `GET` | `/api/organizations/me` | Token | Current organization or `null` |
+| `PUT` | `/api/organizations/me` | Admin | Edit all organization fields, including the join code |
 | `GET` | `/api/organizations/me/members` | Token | Members of the current hospital |
 | `POST` | `/api/organizations/me/leave` | Token, member | Clear hospital membership (admins cannot leave) |
 | `GET` | `/api/admin/join-requests` | Admin | Pending requests for the admin's hospital |
 | `POST` | `/api/admin/join-requests/{id}/accept` | Admin | Add the requester as a staff member and mark the request approved |
 | `POST` | `/api/admin/join-requests/{id}/reject` | Admin | Mark the request rejected |
+| `PUT` | `/api/admin/members/{id}` | Admin | Edit a member's name, email, and role (cannot demote self) |
 | `DELETE` | `/api/admin/members/{id}` | Admin | Remove a member (cannot remove self) |
 
 **Status codes and rules**
@@ -559,6 +572,8 @@ The backend reads the connection string from the `DATABASE_URL` environment vari
 - `401` for a missing/invalid token or bad credentials; `403` for non-admin access to admin routes.
 - `404` for an unknown organization code or join request; `409` for a duplicate email, already belonging to an organization, a duplicate pending request, or an already-resolved request.
 - Signup creates a user with a `null` `hospital_id`; creating an organization sets it and the `admin` role; accepting a join request sets it and the `staff` role; leaving or being removed clears it and resets the role to `staff`.
+- Password changes require the current password; new passwords must be at least 8 characters.
+- Admins cannot change their own role to `member`; other members' roles and details can be edited.
 - Password hashes are never returned by the API. The only credential returned is the opaque session token on signup/login, which the frontend sends on every subsequent request.
 
 ---
@@ -569,6 +584,8 @@ The frontend is a React + Vite + TypeScript application under `frontend/src/`. I
 
 **Connection mode (section 4.8):** the frontend is connected to the backend. Auth, organizations, members, admin actions, inventory (including removals), and calculations all call the FastAPI API; only the session token is kept in `localStorage`. Charts, the India map, cover estimates, and seasonality use labeled frontend-only demo data.
 
+**Visual system:** a "clinical ledger" direction — warm paper background, deep pine ink, a single teal accent, IBM Plex Sans for interface text and IBM Plex Mono for dates, codes, and measurements. Surfaces use hairline rules and small radii instead of glassy cards. Shared primitives (`PageHeader`, `Panel`, `Field`, `Button`, `IconButton`, `Input`, `Select`, `Notice`, `StatusBadge`) live in `components/ui.tsx`; theme tokens live in `tailwind.config.ts` and `index.css`. Data is shown as counts and units rather than percentages; the organization record is display-first with a compact edit icon that reveals the form.
+
 ### 4.1 Structure
 
 ```text
@@ -577,14 +594,15 @@ frontend/src/
 ├── api/
 │   ├── http.ts              # Shared fetch client with bearer token and error mapping
 │   ├── types.ts             # Backend shapes -> frontend auth types
-│   ├── auth.ts              # Signup, login, session restore, logout
-│   ├── organizations.ts     # Create, join request, leave, remove member
-│   ├── admin.ts             # Pending join requests, accept/reject
+│   ├── auth.ts              # Signup, login, session restore, profile/password edits, logout
+│   ├── organizations.ts     # Create, edit, join request, leave, remove member
+│   ├── admin.ts             # Pending requests, accept/reject, edit member
 │   └── inventory.ts         # Inventory + calculation API calls
 ├── lib/
 │   ├── cover.ts             # Days of cover + units needed for a 30-day target
 │   └── format.ts            # Shared number and percent formatting
 ├── components/
+│   ├── ui.tsx               # Shared design primitives (headers, panels, fields, buttons)
 │   ├── NavBar.tsx           # Shared nav bar and profile dropdown
 │   ├── StockLedger.tsx      # Stock table with share bars and admin actions
 │   ├── CoverStatus.tsx      # Cover badge with units needed/surplus
@@ -605,12 +623,12 @@ frontend/src/
 │   ├── LoginPage.tsx        # Login form
 │   ├── SignupPage.tsx       # Signup form
 │   ├── OrganizationPage.tsx # Create or join an organization
-│   ├── OrganizationInfoPage.tsx # Read-only organization and member view
+│   ├── OrganizationInfoPage.tsx # Display-first organization record with compact edit mode
 │   ├── DashboardPage.tsx    # Stock ledger + demo demand charts (GET /api/inventory)
-│   ├── InventoryPage.tsx    # Read-only ledger for members; admin add/remove
+│   ├── InventoryPage.tsx    # Stock position, ledger, restock queue, and stock dialog
 │   ├── CalculatorPage.tsx   # Forecast result + demo seasonality chart
-│   ├── ProfilePage.tsx      # Profile details from the session
-│   └── AdminPage.tsx        # Admin member management
+│   ├── ProfilePage.tsx      # Display-first account info with edit icons for details/password
+│   └── AdminPage.tsx        # Member list with icon-only join-request drawer and row actions
 ├── App.tsx                  # Routes, guards, and authenticated layout
 └── main.tsx                 # Entry point and AuthProvider wrapper
 ```
@@ -628,10 +646,14 @@ HTTP calls are grouped by feature under `frontend/src/api/`. Every helper calls 
 | `sendCalculation()` | `POST /api/calculate` | Submit a calculation with the organization's state |
 | `signup()` / `login()` | `POST /api/auth/signup` / `/login` | Create a session |
 | `getMe()` | `GET /api/auth/me` | Restore the current session |
+| `updateProfile()` | `PUT /api/auth/me` | Save your name and email |
+| `changePassword()` | `POST /api/auth/change-password` | Change your password |
 | `logout()` | `POST /api/auth/logout` | End the session |
 | `createOrganization()` | `POST /api/organizations` | Create a hospital |
+| `updateOrganization()` | `PUT /api/organizations/me` | Save organization details |
 | `joinOrganization()` | `POST /api/organizations/join` | Request to join |
 | `leaveOrganization()` | `POST /api/organizations/me/leave` | Leave a hospital |
+| `updateMember()` | `PUT /api/admin/members/{id}` | Edit a member |
 | `removeMember()` | `DELETE /api/admin/members/{id}` | Remove a member |
 | `fetchPendingRequests()` | `GET /api/admin/join-requests` | Admin pending list |
 | `acceptRequest()` / `rejectRequest()` | `POST /api/admin/join-requests/{id}/accept` / `/reject` | Resolve a request |
@@ -686,9 +708,9 @@ Routes and access rules:
 | `/dashboard` | Logged in + organization | Stock ledger + demo demand charts |
 | `/inventory` | Logged in + organization | Read-only for members; admin add/remove stock |
 | `/calculator` | Logged in + organization | Forecast result + demo seasonality chart |
-| `/profile` | Logged in + organization | Name, email, organization, and role from the session |
-| `/organization-info` | Logged in + organization | Read-only organization details and member list |
-| `/admin` | Logged in + organization + admin role | Admin member management |
+| `/profile` | Logged in + organization | Editable name/email and password change |
+| `/organization-info` | Logged in + organization | Display-first organization record; admins edit via icon, members can leave |
+| `/admin` | Logged in + organization + admin role | Join requests and member editing/removal |
 
 Guards live in `App.tsx`:
 
@@ -704,7 +726,9 @@ Client-side validation:
 - Login requires a non-empty email and password.
 - Signup requires a non-empty name, a non-empty email, and a password.
 - Email must match a basic `name@domain.tld` pattern.
-- Password must be at least 8 characters.
+- Password must be at least 8 characters, including on the change-password form.
+- Organization edits require a name, code, state, district, a 6-digit pincode, and a hospital type.
+- Member edits require a name and email; an admin's own role selector is disabled.
 - The backend re-validates every field and returns readable errors for invalid credentials, duplicate emails, unknown codes, and duplicate requests.
 
 Auth state shape (returned by `GET /api/auth/me` and the signup/login responses):
@@ -734,23 +758,23 @@ Flow details:
 1. Login and signup call `POST /api/auth/login` or `POST /api/auth/signup`, store the returned token, and navigate to `/organization`.
 2. Create Organization posts the name, state, district, pincode, and hospital type to `POST /api/organizations`. The server generates a unique code such as `ORG-4X7K2`, creates the hospital row, makes the creator an admin, and returns the code before the user continues to `/dashboard`.
 3. Join Organization posts the code to `POST /api/organizations/join`. The server verifies the code and creates a pending `join_requests` row. The "Request sent" screen offers a **Check approval status** action that re-fetches the session; access is granted only after an admin accepts.
-4. The admin panel lists pending requests from `GET /api/admin/join-requests`. Accepting updates the user's hospital and role; rejecting marks the request resolved. Members are removed with `DELETE /api/admin/members/{id}`, with a browser confirm and the current admin's own button disabled.
+4. The admin page is a member list by default. A user-plus icon in the header opens the pending join requests from `GET /api/admin/join-requests` as a top-anchored dialog over a blurred backdrop; a numeric badge shows the pending count. Accepting updates the user's hospital and role; rejecting marks the request resolved. Members are edited or removed with small row icons using `PUT /api/admin/members/{id}` and `DELETE /api/admin/members/{id}`, with a browser confirm and the current admin's own remove icon disabled.
 5. Logout calls `POST /api/auth/logout` to delete the server-side session, clears the token, and navigates to `/`.
 6. The NavBar shows links to Dashboard, Inventory, and Calculate, highlights the active link, and opens a profile dropdown with Profile, Organization, Admin Panel (admins only), and Logout. The dropdown closes on an outside click or Escape.
-7. `/organization-info` is read-only for all roles. Members see a Leave Organization button that posts to `/api/organizations/me/leave` and redirects to `/organization`; admins do not see this button.
+7. `/profile` shows account info first; small edit icons reveal the name/email form (`PUT /api/auth/me`) and the current/new password form (`POST /api/auth/change-password`). `/organization-info` shows the organization record and member list; admins edit every organization field via `PUT /api/organizations/me`. Members see a Leave Organization button that posts to `/api/organizations/me/leave` and redirects to `/organization`; admins do not see this button.
 
 ### 4.7 Demo analytics and inventory permissions
 
 The visual additions are entirely frontend-side and use `frontend/src/data/demoAnalytics.ts`:
 
 - **Dashboard** shows a month selector, a bar chart of demo medicine use, and an India choropleth of synthetic dengue state baselines with a top-five list and the organization's state outlined in amber. Map outlines come from `@svg-maps/india` and carry CC BY 4.0 attribution in the UI.
-- **Inventory** shows a `CoverStatus` badge per medicine: green for 30+ days, amber for 14–29 days, red for under 14 days. The estimate divides current displayed stock by daily use derived from the demo last-month usage. Each badge states the units needed to reach a 30-day target (or the surplus above it), a **How much medicine is needed** panel totals those shortfalls, and the add modal can prefill the suggested amount. The Dashboard summary also shows the combined 30-day gap. These are planning aids, not orders or dispensing logs.
+- **Inventory** shows a `CoverStatus` badge per medicine: green for 30+ days, amber for 14–29 days, red for under 14 days. The estimate divides current displayed stock by daily use derived from the demo last-month usage. A compact **Stock position** strip totals medicines, units on hand, and units to restock; a **Restock queue** lists the extra units needed to reach a 30-day target, with a quick-fill icon for admins. The stock dialog accepts an existing medicine from a datalist or a new medicine name, previews before/after units and cover, and prefills suggested amounts. These are planning aids, not orders or dispensing logs.
 - **Calculator** shows a 12-month demo seasonality line for the organization's state, or the national demo average when no state is set. The selected month is marked with an amber reference line.
 - Charts use `recharts`. No new backend endpoint, migration, or data artifact was introduced for these visuals.
 
 Inventory mutation is role-gated:
 
-- **Admins** see **Add stock** and **Remove stock** buttons plus both actions in every ledger row. Additions call `POST /api/inventory`; removals call `POST /api/inventory/remove`, which validates the medicine and available quantity. Both update the backend's in-memory store.
+- **Admins** see **Add stock** and **Remove stock** buttons plus compact add/remove icons in every ledger row. The stock dialog is anchored near the top of the page over a blurred backdrop, supports both modes in one place, and can create a new medicine through `POST /api/inventory`. Removals call `POST /api/inventory/remove`, which validates the medicine and available quantity. Both update the backend's in-memory store.
 - **Members** see a read-only ledger with no mutation controls and a notice directing them to an admin.
 
 ### 4.8 Connected mode and demo visuals

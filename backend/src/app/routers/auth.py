@@ -4,7 +4,14 @@ from psycopg.errors import UniqueViolation
 from ..auth_state import build_auth_state
 from ..db import get_connection
 from ..dependencies import get_current_user, get_token
-from ..schemas import AuthResponse, AuthState, LoginRequest, SignupRequest
+from ..schemas import (
+    AuthResponse,
+    AuthState,
+    LoginRequest,
+    PasswordChange,
+    SignupRequest,
+    UserUpdate,
+)
 from ..security import generate_token, hash_password, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -82,3 +89,36 @@ def logout(token: str = Depends(get_token)):
 def read_me(user: dict = Depends(get_current_user)):
     with get_connection() as connection:
         return build_auth_state(connection, user["id"])
+
+
+@router.put("/me", response_model=AuthState)
+def update_me(payload: UserUpdate, user: dict = Depends(get_current_user)):
+    with get_connection() as connection:
+        try:
+            connection.execute(
+                "update users set name = %s, email = %s where id = %s",
+                (payload.name, str(payload.email).lower(), user["id"]),
+            )
+        except UniqueViolation:
+            raise HTTPException(
+                status_code=409, detail="An account with this email already exists"
+            )
+        return build_auth_state(connection, user["id"])
+
+
+@router.post("/change-password")
+def change_password(
+    payload: PasswordChange, user: dict = Depends(get_current_user)
+):
+    with get_connection() as connection:
+        stored = connection.execute(
+            "select password_hash from users where id = %s", (user["id"],)
+        ).fetchone()
+        if not verify_password(payload.current_password, stored["password_hash"]):
+            raise HTTPException(status_code=400, detail="Current password is incorrect")
+
+        connection.execute(
+            "update users set password_hash = %s where id = %s",
+            (hash_password(payload.new_password), user["id"]),
+        )
+    return {"status": "ok"}

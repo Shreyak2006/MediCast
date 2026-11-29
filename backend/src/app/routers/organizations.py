@@ -1,13 +1,15 @@
 from fastapi import APIRouter, Depends, HTTPException
+from psycopg.errors import UniqueViolation
 
 from ..auth_state import build_auth_state
 from ..db import get_connection
-from ..dependencies import get_current_user
+from ..dependencies import get_admin_user, get_current_user
 from ..schemas import (
     JoinRequestCreate,
     MemberResponse,
     OrganizationCreate,
     OrganizationResponse,
+    OrganizationUpdate,
 )
 from ..security import generate_join_code
 
@@ -132,6 +134,46 @@ def read_organization(user: dict = Depends(get_current_user)):
 
     if hospital is None:
         return None
+
+    return OrganizationResponse(
+        id=str(hospital["id"]),
+        name=hospital["name"],
+        code=hospital["join_code"],
+        state=hospital["state"],
+        district=hospital["district"],
+        pincode=hospital["pincode"],
+        hospital_type=hospital["hospital_type"],
+    )
+
+
+@router.put("/me", response_model=OrganizationResponse)
+def update_organization(
+    payload: OrganizationUpdate, admin: dict = Depends(get_admin_user)
+):
+    with get_connection() as connection:
+        try:
+            hospital = connection.execute(
+                """
+                update hospitals
+                set name = %s, join_code = %s, state = %s, district = %s,
+                    pincode = %s, hospital_type = %s
+                where id = %s
+                returning id, name, join_code, state, district, pincode, hospital_type
+                """,
+                (
+                    payload.name,
+                    payload.code,
+                    payload.state,
+                    payload.district,
+                    payload.pincode,
+                    payload.hospital_type,
+                    admin["hospital_id"],
+                ),
+            ).fetchone()
+        except UniqueViolation:
+            raise HTTPException(
+                status_code=409, detail="An organization with this code already exists"
+            )
 
     return OrganizationResponse(
         id=str(hospital["id"]),

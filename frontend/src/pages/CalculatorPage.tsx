@@ -13,18 +13,19 @@ function formatSource(source?: string) {
   if (source === 'state_month') return 'state and month pattern'
   if (source === 'month_fallback') return 'month pattern'
   if (source === 'overall') return 'overall pattern'
+  if (source === 'cholera_state_month_mean') return 'Cholera state-month mean'
   return 'annual average'
 }
 
 function StatusPill({ status }: { status: string }) {
-  const sufficient = status.toLowerCase().includes('sufficient')
+  const positive = status === 'available' || status.toLowerCase().includes('sufficient')
 
   return (
     <span
       className={`rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset ${
-        sufficient
-          ? 'bg-brand-50 text-brand-800 ring-brand-100'
-          : 'bg-amber-50 text-signal-low ring-amber-200'
+        positive
+          ? 'bg-accent-soft text-accent ring-accent/20'
+          : 'bg-amber-50 text-signal-low ring-signal-low/30'
       }`}
     >
       {status}
@@ -116,13 +117,11 @@ function CalculatorPage() {
     const nextErrors: FieldErrors = {}
 
     if (!WHOLE_NUMBER.test(stockValue)) {
-      nextErrors.currentStock =
-        'Current stock must be a whole number, 0 or greater.'
+      nextErrors.currentStock = 'Current stock must be a whole number, 0 or greater.'
     }
 
     if (!WHOLE_NUMBER.test(salesValue) || Number(salesValue) <= 0) {
-      nextErrors.yearlySales =
-        'Average sold per year must be a positive whole number.'
+      nextErrors.yearlySales = 'Average sold per year must be a positive whole number.'
     }
 
     if (!WHOLE_NUMBER.test(daysValue) || Number(daysValue) <= 0) {
@@ -153,10 +152,7 @@ function CalculatorPage() {
     } catch (error) {
       setStatus({
         type: 'error',
-        message:
-          error instanceof Error
-            ? error.message
-            : 'Could not send data. Please try again.',
+        message: error instanceof Error ? error.message : 'Could not send data. Please try again.',
       })
     } finally {
       setIsSubmitting(false)
@@ -165,14 +161,18 @@ function CalculatorPage() {
 
   const hasMedicines = medicines.length > 0
   const formDisabled = isLoadingMedicines || !hasMedicines
+  const isCholera = medicine === 'Cholera medicines'
 
   return (
     <section className="space-y-6">
       <div>
-        <p className="text-xs font-medium uppercase tracking-[0.16em] text-brand-800">Demand forecast</p>
+        <p className="text-xs font-medium uppercase tracking-[0.16em] text-accent">
+          Demand forecast
+        </p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink">Calculator</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">
-          Estimate target stock from current inventory, yearly sales, and your organization's state pattern.
+          Estimate target stock from current inventory, yearly sales, and your organization's state
+          pattern.
         </p>
       </div>
 
@@ -180,13 +180,10 @@ function CalculatorPage() {
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="rounded-2xl border border-slate-200/70 bg-white/80 p-6 shadow-panel"
+          className="rounded-lg border border-line bg-white p-6 shadow-panel"
         >
           <div>
-            <label
-              htmlFor="calculator-medicine"
-              className="block text-sm font-medium text-slate-700"
-            >
+            <label htmlFor="calculator-medicine" className="block text-sm font-medium text-ink">
               Medicine
             </label>
             <select
@@ -197,12 +194,10 @@ function CalculatorPage() {
                 clearResult()
               }}
               disabled={formDisabled}
-              className="mt-1.5 w-full rounded-xl border border-slate-300/80 bg-white px-3.5 py-2.5 text-ink focus:border-brand-500 focus:ring-2 focus:ring-brand-200 focus:outline-none disabled:bg-slate-100 disabled:text-muted"
+              className="mt-1.5 w-full rounded-md border border-line bg-white px-3.5 py-2.5 text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:bg-paper disabled:text-muted"
             >
               {isLoadingMedicines && <option value="">Loading medicines…</option>}
-              {!isLoadingMedicines && !hasMedicines && (
-                <option value="">No medicines yet</option>
-              )}
+              {!isLoadingMedicines && !hasMedicines && <option value="">No medicines yet</option>}
               {medicines.map((item) => (
                 <option key={item.medicine} value={item.medicine}>
                   {item.medicine}
@@ -215,13 +210,16 @@ function CalculatorPage() {
                 {medicinesError}
               </p>
             )}
+            {isCholera && (
+              <p className="mt-2 text-xs text-muted">
+                Cholera uses your state and the current month. Current stock is used for shortfall;
+                yearly sales and days are ignored.
+              </p>
+            )}
           </div>
 
           <div className="mt-4">
-            <label
-              htmlFor="current-stock"
-              className="block text-sm font-medium text-slate-700"
-            >
+            <label htmlFor="current-stock" className="block text-sm font-medium text-ink">
               Current stock
             </label>
             <input
@@ -239,10 +237,8 @@ function CalculatorPage() {
               }}
               disabled={formDisabled}
               aria-invalid={Boolean(errors.currentStock)}
-              aria-describedby={
-                errors.currentStock ? 'current-stock-error' : undefined
-              }
-              className="tabular-data mt-1.5 w-full rounded-xl border border-slate-300/80 bg-white px-3.5 py-2.5 text-ink focus:border-brand-500 focus:ring-2 focus:ring-brand-200 focus:outline-none disabled:bg-slate-100 disabled:text-muted"
+              aria-describedby={errors.currentStock ? 'current-stock-error' : undefined}
+              className="tabular-data mt-1.5 w-full rounded-md border border-line bg-white px-3.5 py-2.5 text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:bg-paper disabled:text-muted"
             />
             {errors.currentStock && (
               <p id="current-stock-error" role="alert" className="mt-2 text-sm text-red-600">
@@ -252,7 +248,7 @@ function CalculatorPage() {
           </div>
 
           <div className="mt-4">
-            <label htmlFor="yearly-sales" className="block text-sm font-medium text-slate-700">
+            <label htmlFor="yearly-sales" className="block text-sm font-medium text-ink">
               Average sold per year
             </label>
             <input
@@ -271,7 +267,7 @@ function CalculatorPage() {
               disabled={formDisabled}
               aria-invalid={Boolean(errors.yearlySales)}
               aria-describedby={errors.yearlySales ? 'yearly-sales-error' : undefined}
-              className="tabular-data mt-1.5 w-full rounded-xl border border-slate-300/80 bg-white px-3.5 py-2.5 text-ink focus:border-brand-500 focus:ring-2 focus:ring-brand-200 focus:outline-none disabled:bg-slate-100 disabled:text-muted"
+              className="tabular-data mt-1.5 w-full rounded-md border border-line bg-white px-3.5 py-2.5 text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:bg-paper disabled:text-muted"
             />
             {errors.yearlySales && (
               <p id="yearly-sales-error" role="alert" className="mt-2 text-sm text-red-600">
@@ -281,7 +277,7 @@ function CalculatorPage() {
           </div>
 
           <div className="mt-4">
-            <label htmlFor="days" className="block text-sm font-medium text-slate-700">
+            <label htmlFor="days" className="block text-sm font-medium text-ink">
               Days of stock to cover
             </label>
             <input
@@ -299,7 +295,7 @@ function CalculatorPage() {
               disabled={formDisabled}
               aria-invalid={Boolean(errors.days)}
               aria-describedby={errors.days ? 'days-error' : undefined}
-              className="tabular-data mt-1.5 w-full rounded-xl border border-slate-300/80 bg-white px-3.5 py-2.5 text-ink focus:border-brand-500 focus:ring-2 focus:ring-brand-200 focus:outline-none disabled:bg-slate-100 disabled:text-muted"
+              className="tabular-data mt-1.5 w-full rounded-md border border-line bg-white px-3.5 py-2.5 text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:bg-paper disabled:text-muted"
             />
             {errors.days && (
               <p id="days-error" role="alert" className="mt-2 text-sm text-red-600">
@@ -311,7 +307,7 @@ function CalculatorPage() {
           <button
             type="submit"
             disabled={isSubmitting || formDisabled}
-            className="mt-6 w-full rounded-xl bg-brand-700 px-4 py-2.5 font-medium text-white shadow-sm shadow-brand-900/10 transition-colors hover:bg-brand-800 focus:ring-2 focus:ring-brand-200 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
+            className="mt-6 w-full rounded-md bg-accent px-4 py-2.5 font-medium text-white transition-colors hover:bg-accent-dark focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
           >
             {isSubmitting ? 'Calculating…' : 'Calculate'}
           </button>
@@ -319,10 +315,10 @@ function CalculatorPage() {
           {status && (
             <p
               role={status.type === 'error' ? 'alert' : 'status'}
-              className={`mt-4 rounded-xl px-3.5 py-2.5 text-sm ${
+              className={`mt-4 rounded-md px-3.5 py-2.5 text-sm ${
                 status.type === 'error'
                   ? 'bg-red-50 text-red-700 ring-1 ring-red-200'
-                  : 'bg-brand-50 text-brand-800 ring-1 ring-brand-100'
+                  : 'bg-accent-soft text-accent ring-1 ring-accent/20'
               }`}
             >
               {status.message}
@@ -330,19 +326,86 @@ function CalculatorPage() {
           )}
         </form>
 
-        <div className="rounded-2xl border border-slate-200/70 bg-white/80 p-6 shadow-panel">
+        <div className="rounded-lg border border-line bg-white p-6 shadow-panel">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">Forecast result</p>
-              <h2 className="mt-1 text-lg font-semibold text-ink">{medicine || 'Select a medicine'}</h2>
+              <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">
+                Forecast result
+              </p>
+              <h2 className="mt-1 text-lg font-semibold text-ink">
+                {medicine || 'Select a medicine'}
+              </h2>
             </div>
             {result && <StatusPill status={result.status} />}
           </div>
 
-          {result && result.target_stock !== undefined ? (
+          {isCholera ? (
+            result ? (
+              <>
+                {result.predicted_cases !== undefined ? (
+                  <div className="mt-6 rounded-lg bg-paper p-5 ring-1 ring-line">
+                    <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">
+                      Predicted cases
+                    </p>
+                    <p className="tabular-data mt-2 text-4xl font-semibold tracking-tight text-ink">
+                      {formatNumber(result.predicted_cases, 1)}
+                    </p>
+                    <p className="mt-2 text-sm text-muted">
+                      Monthly reported burden
+                      {organization?.state ? ` in ${organization.state}` : ''}.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="mt-6 rounded-lg border border-dashed border-line bg-paper px-4 py-8 text-sm text-muted">
+                    {result.fallback_reason ??
+                      'No cholera baseline is available for this selection.'}
+                  </div>
+                )}
+
+                <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-line pt-5">
+                  <Derivation
+                    label="Observed months"
+                    value={formatNumber(result.observations ?? 0)}
+                  />
+                  <Derivation
+                    label="Coverage score"
+                    value={formatNumber(result.coverage_pct ?? 0, 1)}
+                  />
+                  {result.target_stock !== undefined && (
+                    <Derivation
+                      label="Medicine target"
+                      value={`${formatNumber(result.target_stock)} units`}
+                    />
+                  )}
+                  {result.shortfall !== undefined && (
+                    <Derivation
+                      label="Shortfall"
+                      value={`${formatNumber(result.shortfall)} units`}
+                    />
+                  )}
+                </dl>
+
+                <div className="mt-6 space-y-1.5 rounded-md bg-paper px-4 py-3 text-xs text-muted ring-1 ring-line">
+                  <p>Baseline: {formatSource(result.baseline_source)}</p>
+                  <p>
+                    Cholera uses the state-month case baseline; no rainfall adjustment is applied.
+                  </p>
+                  {result.target_stock !== undefined && (
+                    <p>Medicine target uses a placeholder units-per-case factor.</p>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="mt-6 rounded-lg border border-dashed border-line bg-paper px-4 py-8 text-sm text-muted">
+                Enter your state and calculate to see the predicted cholera burden.
+              </div>
+            )
+          ) : result && result.target_stock !== undefined ? (
             <>
-              <div className="mt-6 rounded-2xl bg-slate-50/80 p-5 ring-1 ring-slate-200/70">
-                <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">Target stock</p>
+              <div className="mt-6 rounded-lg bg-paper p-5 ring-1 ring-line">
+                <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">
+                  Target stock
+                </p>
                 <p className="tabular-data mt-2 text-4xl font-semibold tracking-tight text-ink">
                   {formatNumber(result.target_stock)}
                   <span className="ml-2 text-sm font-normal text-muted">units</span>
@@ -353,7 +416,7 @@ function CalculatorPage() {
                 </p>
               </div>
 
-              <div className="mt-6 border-t border-slate-200/70 pt-5">
+              <div className="mt-6 border-t border-line pt-5">
                 <CoverageMeter
                   current={Number(currentStock)}
                   target={result.target_stock}
@@ -361,14 +424,23 @@ function CalculatorPage() {
                 />
               </div>
 
-              <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-slate-200/70 pt-5">
-                <Derivation label="Daily average" value={formatNumber(result.daily_average ?? 0, 1)} />
-                <Derivation label="Seasonal factor" value={`×${formatNumber(result.seasonal_factor ?? 0, 2)}`} />
-                <Derivation label="Expected daily use" value={formatNumber(result.expected_daily_use ?? 0, 2)} />
+              <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-line pt-5">
+                <Derivation
+                  label="Daily average"
+                  value={formatNumber(result.daily_average ?? 0, 1)}
+                />
+                <Derivation
+                  label="Seasonal factor"
+                  value={`×${formatNumber(result.seasonal_factor ?? 0, 2)}`}
+                />
+                <Derivation
+                  label="Expected daily use"
+                  value={formatNumber(result.expected_daily_use ?? 0, 2)}
+                />
                 <Derivation label="Cover period" value={`${days} days`} />
               </dl>
 
-              <div className="mt-6 space-y-1.5 rounded-xl bg-slate-50/70 px-4 py-3 text-xs text-muted ring-1 ring-slate-200/70">
+              <div className="mt-6 space-y-1.5 rounded-md bg-paper px-4 py-3 text-xs text-muted ring-1 ring-line">
                 <p>Baseline: {formatSource(result.baseline_source)}</p>
                 <p>
                   Rainfall adjustment {result.adjustment_applied ? 'applied' : 'not applied'}
@@ -377,7 +449,7 @@ function CalculatorPage() {
               </div>
             </>
           ) : (
-            <div className="mt-6 rounded-2xl border border-dashed border-slate-300/80 bg-slate-50/50 px-4 py-8 text-sm text-muted">
+            <div className="mt-6 rounded-lg border border-dashed border-line bg-paper px-4 py-8 text-sm text-muted">
               {result
                 ? 'Request received. No calculation details were returned.'
                 : 'Enter stock and sales figures, then calculate to see the target.'}

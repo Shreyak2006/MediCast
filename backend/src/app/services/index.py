@@ -27,5 +27,7 @@ def calculate(
         return calculate_cholera(
             state=state,
             month=month if month is not None else date.today().month,
+            medicine=medicine,
+            current_stock=current_stock,
         )
     return {"status": "received"}

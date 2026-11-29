@@ -5,39 +5,60 @@ import type { InventoryItem } from '../api/inventory'
 import CoverStatus from '../components/CoverStatus'
 import StockLedger from '../components/StockLedger'
 import type { StockAction } from '../components/StockLedger'
+import {
+  Button,
+  Field,
+  IconButton,
+  Input,
+  MinusIcon,
+  Notice,
+  PageHeader,
+  Panel,
+  PlusIcon,
+  StatusBadge,
+} from '../components/ui'
 import { useAuth } from '../context/useAuth'
 import { getCoverInfo } from '../lib/cover'
 import { formatNumber } from '../lib/format'
 
 const POSITIVE_WHOLE_NUMBER = /^\d+$/
 
-function PlusIcon() {
+function CloseIcon() {
   return (
     <svg
       viewBox="0 0 20 20"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.8"
+      strokeWidth="1.6"
       className="h-4 w-4"
       aria-hidden="true"
     >
-      <path strokeLinecap="round" d="M10 4v12M4 10h12" />
+      <path strokeLinecap="round" d="m5 5 10 10M15 5 5 15" />
     </svg>
   )
 }
 
-function MinusIcon() {
+function Metric({
+  label,
+  value,
+  note,
+  tone = 'default',
+}: {
+  label: string
+  value: string
+  note: string
+  tone?: 'default' | 'warning'
+}) {
   return (
-    <svg
-      viewBox="0 0 20 20"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      className="h-4 w-4"
-      aria-hidden="true"
-    >
-      <path strokeLinecap="round" d="M4 10h12" />
-    </svg>
+    <div className="px-5 py-4 sm:px-6 sm:py-5">
+      <p className="record-label">{label}</p>
+      <p
+        className={`tabular-data mt-2 text-3xl font-semibold tracking-tight ${tone === 'warning' ? 'text-signal-low' : 'text-ink'}`}
+      >
+        {value}
+      </p>
+      <p className="mt-1 text-xs text-muted">{note}</p>
+    </div>
   )
 }
 
@@ -90,22 +111,35 @@ function InventoryPage() {
   useEffect(() => {
     if (!isModalOpen) return
 
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         setIsModalOpen(false)
       }
     }
 
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
+    document.addEventListener('keydown', handleKeyDown)
+
+    return () => {
+      document.body.style.overflow = previousOverflow
+      document.removeEventListener('keydown', handleKeyDown)
+    }
   }, [isModalOpen])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setConfirmation('')
 
+    const name = medicine.trim()
     const value = quantity.trim()
     const amount = Number(value)
+
+    if (!name) {
+      setError('Enter a medicine name.')
+      return
+    }
 
     if (!POSITIVE_WHOLE_NUMBER.test(value) || amount <= 0) {
       setError(
@@ -116,8 +150,12 @@ function InventoryPage() {
       return
     }
 
-    if (!isAdding && selectedItem && amount > selectedItem.quantity) {
-      setError(`Only ${selectedItem.quantity} units are available to remove.`)
+    if (!isAdding && (!selectedItem || amount > selectedItem.quantity)) {
+      setError(
+        selectedItem
+          ? `Only ${formatNumber(selectedItem.quantity)} units are available to remove.`
+          : 'Choose a tracked medicine to remove stock.',
+      )
       return
     }
 
@@ -126,24 +164,25 @@ function InventoryPage() {
 
     try {
       const item = isAdding
-        ? await addInventory({ medicine, quantity: amount })
-        : await removeInventory({ medicine, quantity: amount })
+        ? await addInventory({ medicine: name, quantity: amount })
+        : await removeInventory({ medicine: name, quantity: amount })
 
       setMedicines((current) =>
-        current.map((entry) =>
-          entry.medicine === item.medicine ? item : entry,
-        ),
+        current.some((entry) => entry.medicine === item.medicine)
+          ? current.map((entry) => (entry.medicine === item.medicine ? item : entry))
+          : [...current, item],
       )
       setConfirmation(
-        `${isAdding ? 'Added' : 'Removed'} ${amount} units ${
+        `${isAdding ? 'Added' : 'Removed'} ${formatNumber(amount)} units ${
           isAdding ? 'to' : 'from'
-        } ${medicine}.`,
+        } ${name}.`,
       )
       setQuantity('')
-    } catch (error) {
+      setIsModalOpen(false)
+    } catch (submitError) {
       setError(
-        error instanceof Error
-          ? error.message
+        submitError instanceof Error
+          ? submitError.message
           : isAdding
             ? 'Could not add stock. Please try again.'
             : 'Could not remove stock. Please try again.',
@@ -153,13 +192,11 @@ function InventoryPage() {
     }
   }
 
-  function openModal(medicineName?: string, action: StockAction = 'add') {
+  function openModal(medicineName?: string, action: StockAction = 'add', initialQuantity = '') {
     if (!isAdmin) return
-    if (medicineName) {
-      setMedicine(medicineName)
-    }
+    setMedicine(medicineName ?? medicines[0]?.medicine ?? '')
     setMode(action)
-    setQuantity('')
+    setQuantity(initialQuantity)
     setError('')
     setConfirmation('')
     setIsModalOpen(true)
@@ -167,13 +204,18 @@ function InventoryPage() {
 
   function closeModal() {
     setIsModalOpen(false)
+    setError('')
   }
 
-  const hasMedicines = medicines.length > 0
-  const formDisabled = isLoadingMedicines || !hasMedicines
-  const totalUnits = medicines.reduce((sum, item) => sum + item.quantity, 0)
+  function switchMode(nextMode: StockAction) {
+    setMode(nextMode)
+    setQuantity('')
+    setError('')
+  }
 
-  const selectedItem = medicines.find((item) => item.medicine === medicine)
+  const totalUnits = medicines.reduce((sum, item) => sum + item.quantity, 0)
+  const medicineName = medicine.trim()
+  const selectedItem = medicines.find((item) => item.medicine === medicineName)
   const quantityValue = quantity.trim()
   const enteredQuantity = Number(quantityValue)
   const hasValidQuantity =
@@ -186,335 +228,307 @@ function InventoryPage() {
         ? selectedItem.quantity + enteredQuantity
         : selectedItem.quantity - enteredQuantity
       : null
-  const currentCover = selectedItem
-    ? getCoverInfo(medicine, selectedItem.quantity)
-    : null
-  const afterCover =
-    previewQuantity !== null ? getCoverInfo(medicine, previewQuantity) : null
+  const currentCover = selectedItem ? getCoverInfo(medicineName, selectedItem.quantity) : null
+  const afterCover = previewQuantity !== null ? getCoverInfo(medicineName, previewQuantity) : null
   const coverByMedicine = medicines.map((item) => ({
     item,
     cover: getCoverInfo(item.medicine, item.quantity),
   }))
-  const restockItems = coverByMedicine.filter(
-    ({ cover }) => cover.neededUnits > 0,
-  )
-  const totalNeeded = restockItems.reduce(
-    (sum, { cover }) => sum + cover.neededUnits,
-    0,
-  )
+  const restockItems = coverByMedicine.filter(({ cover }) => cover.neededUnits > 0)
+  const totalNeeded = restockItems.reduce((sum, { cover }) => sum + cover.neededUnits, 0)
+  const formDisabled = isLoadingMedicines || (!isAdding && medicines.length === 0)
+  const describedBy =
+    [
+      error ? 'stock-quantity-error' : null,
+      previewQuantity !== null ? 'stock-preview' : null,
+      currentCover ? 'stock-cover' : null,
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined
 
   return (
     <section className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-[0.16em] text-brand-800">Stock management</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink">Inventory</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">
-            {isAdmin
-              ? 'Add incoming stock or record stock issued for a medicine.'
-              : 'View current stock and cover estimates. Only admins can change stock.'}
-          </p>
-        </div>
-        {isAdmin ? (
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => openModal(undefined, 'add')}
-              aria-label="Add stock"
-              title="Add stock"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-medium text-white shadow-sm shadow-brand-900/10 transition-colors hover:bg-brand-800 focus:ring-2 focus:ring-brand-200 focus:outline-none motion-reduce:transition-none"
-            >
-              <PlusIcon /> Add stock
-            </button>
-            <button
-              type="button"
-              onClick={() => openModal(undefined, 'remove')}
-              aria-label="Remove stock"
-              title="Remove stock"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300/80 bg-white/80 px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-white focus:ring-2 focus:ring-brand-200 focus:outline-none motion-reduce:transition-none"
-            >
-              <MinusIcon /> Remove stock
-            </button>
-          </div>
-        ) : (
-          <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-muted ring-1 ring-inset ring-slate-200">
-            Read only
-          </span>
-        )}
-      </div>
+      <PageHeader
+        kicker="Stock management"
+        title="Inventory"
+        description="Track on-hand units, cover, and the stock needed to keep shelves ready."
+        actions={
+          isAdmin ? (
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => openModal(undefined, 'add')}>
+                <PlusIcon /> Add stock
+              </Button>
+              <Button variant="secondary" onClick={() => openModal(undefined, 'remove')}>
+                <MinusIcon /> Remove stock
+              </Button>
+            </div>
+          ) : (
+            <StatusBadge tone="neutral">Read only</StatusBadge>
+          )
+        }
+      />
+
+      {confirmation && <Notice type="success">{confirmation}</Notice>}
 
       {!isAdmin && (
-        <p className="rounded-2xl border border-slate-200/70 bg-white/70 px-4 py-3 text-sm text-muted shadow-panel">
+        <p className="rounded-md border border-line bg-white px-4 py-3 text-sm text-muted">
           Inventory is read-only for members. Contact an admin to add or remove stock.
         </p>
       )}
 
-      {!isLoadingMedicines && medicinesError && (
-        <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200">
-          {medicinesError}
-        </p>
-      )}
+      {!isLoadingMedicines && medicinesError && <Notice type="error">{medicinesError}</Notice>}
 
-      {!isLoadingMedicines && !medicinesError && (
-        <>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div className="rounded-2xl border border-slate-200/70 bg-white/80 p-5 shadow-panel">
-              <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">Tracked medicines</p>
-              <p className="tabular-data mt-3 text-3xl font-semibold tracking-tight text-ink">{medicines.length}</p>
-            </div>
-            <div className="rounded-2xl border border-slate-200/70 bg-white/80 p-5 shadow-panel">
-              <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">Units on hand</p>
-              <p className="tabular-data mt-3 text-3xl font-semibold tracking-tight text-ink">{formatNumber(totalUnits)}</p>
-            </div>
-            <div className="rounded-2xl border border-slate-200/70 bg-white/80 p-5 shadow-panel">
-              <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">Restock needed</p>
-              <p className={`tabular-data mt-3 text-3xl font-semibold tracking-tight ${totalNeeded > 0 ? 'text-amber-700' : 'text-brand-800'}`}>
-                {formatNumber(totalNeeded)}
-              </p>
-              <p className="mt-1 text-sm text-muted">Units to reach 30-day cover</p>
-            </div>
-          </div>
+      <Panel
+        title="Stock position"
+        description="Current units and the extra stock needed to reach 30-day cover."
+      >
+        <div className="divide-y divide-line sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <Metric
+            label="Medicines"
+            value={formatNumber(medicines.length)}
+            note="Items in this ledger"
+          />
+          <Metric
+            label="Units on hand"
+            value={formatNumber(totalUnits)}
+            note="Across all medicines"
+          />
+          <Metric
+            label="Units to restock"
+            value={formatNumber(totalNeeded)}
+            note="To reach 30-day cover"
+            tone={totalNeeded > 0 ? 'warning' : 'default'}
+          />
+        </div>
+      </Panel>
 
-          <div>
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold tracking-tight text-ink">Stock ledger</h2>
-              <p className="text-xs text-muted">Cover estimates use demo last-month use</p>
-            </div>
-            <StockLedger items={medicines} onAction={isAdmin ? openModal : undefined} showCoverage emptyMessage="No medicines yet" />
-          </div>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <Panel
+          title="Stock ledger"
+          description="On-hand units and cover estimates for each medicine."
+        >
+          {isLoadingMedicines ? (
+            <p className="text-sm text-muted">Loading stock ledger…</p>
+          ) : (
+            <StockLedger
+              items={medicines}
+              onAction={isAdmin ? openModal : undefined}
+              showCoverage
+            />
+          )}
+        </Panel>
 
-          <div className="rounded-2xl border border-slate-200/70 bg-white/80 p-5 shadow-panel sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-medium uppercase tracking-[0.14em] text-brand-800">Planning</p>
-                <h2 className="mt-1 text-lg font-semibold text-ink">How much medicine is needed</h2>
-                <p className="mt-1 max-w-2xl text-sm leading-6 text-muted">
-                  Based on frontend demo last-month use, this is the extra stock needed to reach a 30-day target. No order is sent.
-                </p>
-              </div>
-              <div className="rounded-xl bg-amber-50 px-3.5 py-2.5 ring-1 ring-inset ring-amber-200">
-                <p className="text-xs text-amber-800">Total needed</p>
-                <p className="tabular-data mt-0.5 text-lg font-semibold text-amber-800">{formatNumber(totalNeeded)} units</p>
-              </div>
-            </div>
-
-            {restockItems.length > 0 ? (
-              <ul className="mt-4 divide-y divide-slate-100">
-                {restockItems.map(({ item, cover }) => (
-                  <li key={item.medicine} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
-                    <div className="min-w-0">
-                      <p className="font-medium text-ink">{item.medicine}</p>
-                      <p className="tabular-data mt-0.5 text-xs text-muted">
-                        {cover.days === 0 ? 'No cover left' : `${formatNumber(cover.days, 1)} days cover`} · add {formatNumber(cover.neededUnits)} units for 30 days
-                      </p>
-                    </div>
-                    {isAdmin && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          openModal(item.medicine, 'add')
-                          setQuantity(String(cover.neededUnits))
-                        }}
-                        className="rounded-xl border border-slate-300/80 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:ring-2 focus:ring-brand-200 focus:outline-none motion-reduce:transition-none"
-                      >
-                        Fill to 30 days
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800 ring-1 ring-inset ring-emerald-200">
-                All medicines meet the 30-day target.
-              </p>
-            )}
-          </div>
-        </>
-      )}
+        <Panel title="Restock queue" description="Extra units needed to reach the 30-day target.">
+          {isLoadingMedicines ? (
+            <p className="text-sm text-muted">Loading restock needs…</p>
+          ) : restockItems.length === 0 ? (
+            <p className="rounded-md bg-emerald-50 px-4 py-3 text-sm text-emerald-800 ring-1 ring-inset ring-emerald-200">
+              All medicines meet the 30-day target.
+            </p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {restockItems.map(({ item, cover }) => (
+                <li
+                  key={item.medicine}
+                  className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-ink">{item.medicine}</p>
+                    <p className="tabular-data mt-1 text-xs text-muted">
+                      {cover.days === 0
+                        ? 'No cover left'
+                        : `${formatNumber(cover.days)} days cover`}{' '}
+                      · add {formatNumber(cover.neededUnits)} units
+                    </p>
+                  </div>
+                  {isAdmin && (
+                    <IconButton
+                      label={`Add ${formatNumber(cover.neededUnits)} units of ${item.medicine}`}
+                      onClick={() => openModal(item.medicine, 'add', String(cover.neededUnits))}
+                    >
+                      <PlusIcon />
+                    </IconButton>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
 
       {isAdmin && isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <>
           <div
-            className="absolute inset-0 bg-slate-900/30 backdrop-blur-[2px]"
-            onClick={closeModal}
             aria-hidden="true"
+            className="fixed inset-0 z-40 bg-ink/30 backdrop-blur-sm"
+            onClick={closeModal}
           />
-
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="stock-modal-title"
-            aria-describedby="stock-modal-description"
-            className="glass-panel relative w-full max-w-md rounded-2xl border border-slate-200/70 p-6 shadow-panel"
+            className="fixed left-1/2 top-16 z-50 max-h-[calc(100vh-5rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 overflow-y-auto sm:top-20 sm:max-h-[calc(100vh-6rem)]"
           >
-            <h2
-              id="stock-modal-title"
-              className="text-lg font-semibold text-ink"
+            <Panel
+              title={isAdding ? 'Add stock' : 'Remove stock'}
+              description={
+                isAdding
+                  ? 'Record units received into this ledger.'
+                  : 'Record units issued or used from this ledger.'
+              }
+              actions={
+                <IconButton label="Close stock form" onClick={closeModal}>
+                  <CloseIcon />
+                </IconButton>
+              }
             >
-              {isAdding ? 'Add stock' : 'Remove stock'}
-            </h2>
-            <p id="stock-modal-description" className="mt-1 text-sm text-muted">
-              {isAdding
-                ? 'Choose a medicine and enter the units received.'
-                : 'Choose a medicine and enter the units issued or used.'}
-            </p>
+              <form onSubmit={handleSubmit} className="space-y-5">
+                <div className="flex gap-2 border-b border-line pb-5">
+                  <Button
+                    type="button"
+                    variant={isAdding ? 'primary' : 'secondary'}
+                    onClick={() => switchMode('add')}
+                    className="flex-1"
+                  >
+                    Add stock
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={isAdding ? 'secondary' : 'primary'}
+                    onClick={() => switchMode('remove')}
+                    className="flex-1"
+                  >
+                    Remove stock
+                  </Button>
+                </div>
 
-            <form onSubmit={handleSubmit} className="mt-5 space-y-5">
-              <div>
-                <label
-                  htmlFor="modal-medicine"
-                  className="block text-sm font-medium text-slate-700"
+                <Field
+                  label="Medicine"
+                  htmlFor="stock-medicine"
+                  hint="Choose a tracked medicine or type a new one."
                 >
-                  Medicine
-                </label>
-                <select
-                  id="modal-medicine"
-                  value={medicine}
-                  onChange={(event) => {
-                    setMedicine(event.target.value)
-                    setError('')
-                    setConfirmation('')
-                    setQuantity('')
-                  }}
-                  disabled={formDisabled}
-                  className="mt-1.5 w-full rounded-xl border border-slate-300/80 bg-white px-3.5 py-2.5 text-ink focus:border-brand-500 focus:ring-2 focus:ring-brand-200 focus:outline-none disabled:bg-slate-100 disabled:text-muted"
-                >
-                  {isLoadingMedicines && (
-                    <option value="">Loading medicines…</option>
-                  )}
-                  {!isLoadingMedicines && !hasMedicines && (
-                    <option value="">No medicines yet</option>
-                  )}
-                  {medicines.map((item) => (
-                    <option key={item.medicine} value={item.medicine}>
-                      {item.medicine}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                  <Input
+                    id="stock-medicine"
+                    list="stock-medicine-options"
+                    value={medicine}
+                    onChange={(event) => {
+                      setMedicine(event.target.value)
+                      setError('')
+                      setQuantity('')
+                    }}
+                    disabled={isLoadingMedicines}
+                    autoFocus
+                  />
+                  <datalist id="stock-medicine-options">
+                    {medicines.map((item) => (
+                      <option key={item.medicine} value={item.medicine} />
+                    ))}
+                  </datalist>
+                </Field>
 
-              <div>
-                <label
-                  htmlFor="modal-quantity"
-                  className="block text-sm font-medium text-slate-700"
-                >
-                  {isAdding ? 'Units received' : 'Units to remove'}
-                </label>
-                <input
-                  id="modal-quantity"
-                  type="number"
-                  min="1"
-                  max={isAdding ? undefined : selectedItem?.quantity}
-                  step="1"
-                  inputMode="numeric"
-                  placeholder={isAdding ? 'e.g. 50' : 'e.g. 10'}
-                  value={quantity}
-                  onChange={(event) => {
-                    setQuantity(event.target.value)
-                    setError('')
-                    setConfirmation('')
-                  }}
-                  disabled={formDisabled}
-                  aria-invalid={Boolean(error)}
-                  aria-describedby={
-                    error
-                      ? 'modal-quantity-error'
-                      : currentCover
-                        ? previewQuantity !== null
-                          ? 'stock-preview stock-cover'
-                          : 'stock-cover'
-                        : previewQuantity !== null
-                          ? 'stock-preview'
-                          : undefined
+                <Field
+                  label={isAdding ? 'Units received' : 'Units to remove'}
+                  htmlFor="stock-quantity"
+                  hint={
+                    isAdding
+                      ? 'Enter the number of units added to stock.'
+                      : `Up to ${formatNumber(selectedItem?.quantity ?? 0)} units available.`
                   }
-                  className="tabular-data mt-1.5 w-full rounded-xl border border-slate-300/80 bg-white px-3.5 py-2.5 text-ink focus:border-brand-500 focus:ring-2 focus:ring-brand-200 focus:outline-none disabled:bg-slate-100 disabled:text-muted"
-                />
+                  error={error}
+                  errorId="stock-quantity-error"
+                >
+                  <Input
+                    id="stock-quantity"
+                    type="number"
+                    min="1"
+                    max={isAdding ? undefined : selectedItem?.quantity}
+                    step="1"
+                    inputMode="numeric"
+                    placeholder={isAdding ? 'e.g. 50' : 'e.g. 10'}
+                    value={quantity}
+                    onChange={(event) => {
+                      setQuantity(event.target.value)
+                      setError('')
+                    }}
+                    disabled={formDisabled}
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={describedBy}
+                    className="tabular-data"
+                  />
+                </Field>
+
                 {isAdding && currentCover && currentCover.neededUnits > 0 && (
                   <button
                     type="button"
-                    onClick={() =>
-                      setQuantity(String(currentCover.neededUnits))
-                    }
-                    className="mt-2 text-xs font-medium text-brand-700 underline decoration-brand-200 underline-offset-2 hover:decoration-brand-600 focus:ring-2 focus:ring-brand-200 focus:outline-none"
+                    onClick={() => setQuantity(String(currentCover.neededUnits))}
+                    className="inline-flex items-center rounded-md border border-accent/30 bg-accent-soft px-3 py-2 text-xs font-medium text-accent transition-colors hover:bg-accent-soft/70 focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none"
                   >
                     Use suggested {formatNumber(currentCover.neededUnits)} units
                   </button>
                 )}
-                {error && (
-                  <p
-                    id="modal-quantity-error"
-                    role="alert"
-                    className="mt-2 text-sm text-red-600"
-                  >
-                    {error}
-                  </p>
-                )}
 
                 {previewQuantity !== null && selectedItem && (
-                  <p
+                  <dl
                     id="stock-preview"
-                    className="mt-3 flex items-baseline justify-between gap-3 rounded-xl bg-slate-50 px-3.5 py-2.5 text-sm ring-1 ring-slate-200/70"
+                    className="grid grid-cols-2 divide-x divide-line rounded-md border border-line bg-paper"
                   >
-                    <span className="text-muted">
-                      {isAdding ? 'Stock after entry' : 'Stock after removal'}
-                    </span>
-                    <span className="tabular-data font-medium text-ink">
-                      {formatNumber(selectedItem.quantity)} →{' '}
-                      {formatNumber(previewQuantity)} units
-                    </span>
-                  </p>
+                    <div className="px-4 py-3">
+                      <dt className="record-label">Current stock</dt>
+                      <dd className="tabular-data mt-1 text-xl font-semibold text-ink">
+                        {formatNumber(selectedItem.quantity)}
+                        <span className="ml-1 text-xs font-normal text-muted">units</span>
+                      </dd>
+                    </div>
+                    <div className="px-4 py-3">
+                      <dt className="record-label">{isAdding ? 'After receipt' : 'After issue'}</dt>
+                      <dd
+                        className={`tabular-data mt-1 text-xl font-semibold ${previewQuantity < 0 ? 'text-signal-low' : 'text-accent'}`}
+                      >
+                        {formatNumber(previewQuantity)}
+                        <span className="ml-1 text-xs font-normal text-muted">units</span>
+                      </dd>
+                    </div>
+                  </dl>
                 )}
 
                 {selectedItem && currentCover && (
-                  <div
-                    id="stock-cover"
-                    className="mt-3 rounded-xl border border-slate-200/70 bg-white/70 px-3.5 py-3"
-                  >
-                    <p className="text-xs font-medium text-muted">
-                      Cover outlook · demo usage
-                    </p>
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <span className="text-xs text-muted">Now</span>
-                      <CoverStatus info={currentCover} compact />
-                      {afterCover && (
-                        <>
-                          <span aria-hidden="true" className="text-muted">
-                            →
-                          </span>
-                          <span className="text-xs text-muted">After</span>
-                          <CoverStatus info={afterCover} compact />
-                        </>
-                      )}
+                  <div id="stock-cover" className="rounded-md border border-line bg-white p-4">
+                    <p className="record-label">Cover outlook · demo usage</p>
+                    <div className="mt-3 grid gap-4 sm:grid-cols-2 sm:divide-x sm:divide-line">
+                      <div>
+                        <p className="text-xs text-muted">Now</p>
+                        <div className="mt-2">
+                          <CoverStatus info={currentCover} compact />
+                        </div>
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted">After</p>
+                        <div className="mt-2">
+                          {afterCover ? (
+                            <CoverStatus info={afterCover} compact />
+                          ) : (
+                            <span className="text-xs text-muted">Enter a quantity</span>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                    <p className="mt-2 text-[11px] text-muted">
-                      Basis: {currentCover.basis}
-                    </p>
+                    <p className="mt-3 text-[11px] text-muted">Basis: {currentCover.basis}</p>
                   </div>
                 )}
-              </div>
 
-              <button
-                type="submit"
-                disabled={isSubmitting || formDisabled}
-                className="w-full rounded-xl bg-brand-700 px-4 py-2.5 font-medium text-white shadow-sm shadow-brand-900/10 transition-colors hover:bg-brand-800 focus:ring-2 focus:ring-brand-200 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
-              >
-                {isSubmitting
-                  ? isAdding
-                    ? 'Adding…'
-                    : 'Removing…'
-                  : isAdding
-                    ? 'Add to stock'
-                    : 'Remove from stock'}
-              </button>
-
-              {confirmation && (
-                <p role="status" className="text-sm text-brand-800">
-                  {confirmation}
-                </p>
-              )}
-            </form>
+                <Button type="submit" className="w-full" disabled={isSubmitting || formDisabled}>
+                  {isSubmitting
+                    ? isAdding
+                      ? 'Adding…'
+                      : 'Removing…'
+                    : isAdding
+                      ? 'Add to stock'
+                      : 'Remove from stock'}
+                </Button>
+              </form>
+            </Panel>
           </div>
-        </div>
+        </>
       )}
     </section>
   )

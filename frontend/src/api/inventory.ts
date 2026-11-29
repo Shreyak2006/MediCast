@@ -24,6 +24,10 @@ export type CalculationResponse = {
   baseline_source?: string
   adjustment_applied?: boolean
   capped?: boolean
+  predicted_cases?: number
+  observations?: number
+  coverage_pct?: number
+  fallback_reason?: string
 }
 
 export function getInventory(): Promise<InventoryItem[]> {
@@ -51,9 +55,7 @@ export function addMedicine(medicine: string): Promise<InventoryItem> {
   })
 }
 
-export function sendCalculation(
-  input: CalculationInput,
-): Promise<CalculationResponse> {
+export function sendCalculation(input: CalculationInput): Promise<CalculationResponse> {
   return apiRequest<CalculationResponse>('/api/calculate', {
     method: 'POST',
     body: JSON.stringify(input),

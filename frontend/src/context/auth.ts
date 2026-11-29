@@ -18,6 +18,24 @@ export type CreateOrganizationInput = {
   hospital_type: HospitalType
 }
 
+export type OrganizationUpdateInput = CreateOrganizationInput & { code: string }
+
+export type UserUpdateInput = {
+  name: string
+  email: string
+}
+
+export type PasswordChangeInput = {
+  current_password: string
+  new_password: string
+}
+
+export type MemberUpdateInput = {
+  name: string
+  email: string
+  role: Role
+}
+
 export type AuthOrganization = {
   id: string
   name: string
@@ -57,6 +75,10 @@ export type AuthContextValue = AuthState & {
   createOrganization: (input: CreateOrganizationInput) => Promise<string>
   joinOrganization: (code: string) => Promise<void>
   refresh: () => Promise<AuthState>
+  updateProfile: (input: UserUpdateInput) => Promise<void>
+  changePassword: (input: PasswordChangeInput) => Promise<void>
+  updateOrganization: (input: OrganizationUpdateInput) => Promise<void>
+  updateMember: (memberId: string, input: MemberUpdateInput) => Promise<void>
   removeMember: (memberId: string) => Promise<void>
   leaveOrganization: () => Promise<void>
   logout: () => Promise<void>

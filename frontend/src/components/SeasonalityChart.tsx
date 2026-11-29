@@ -21,14 +21,13 @@ function SeasonalityChart({ state }: SeasonalityChartProps) {
   const [selectedKey, setSelectedKey] = useState(months[months.length - 1].key)
   const series = useMemo(() => getSeasonality(state, months), [state, months])
   const selected = months.find((month) => month.key === selectedKey) ?? months[months.length - 1]
-  const selectedValue =
-    series.points.find((point) => point.key === selectedKey)?.cases ?? 0
+  const selectedValue = series.points.find((point) => point.key === selectedKey)?.cases ?? 0
 
   return (
-    <div className="rounded-2xl border border-slate-200/70 bg-white/80 p-6 shadow-panel">
+    <div className="rounded-lg border border-line bg-white p-6 shadow-panel">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-medium uppercase tracking-[0.12em] text-brand-800">Demo data</p>
+          <p className="text-xs font-medium uppercase tracking-[0.12em] text-accent">Demo data</p>
           <h2 className="mt-2 text-lg font-semibold tracking-tight text-ink">
             Dengue seasonality · {series.label}
           </h2>
@@ -41,7 +40,7 @@ function SeasonalityChart({ state }: SeasonalityChartProps) {
           <select
             value={selectedKey}
             onChange={(event) => setSelectedKey(event.target.value)}
-            className="tabular-data mt-1 rounded-xl border border-slate-300/80 bg-white px-3 py-2 text-sm text-ink focus:border-brand-500 focus:ring-2 focus:ring-brand-200 focus:outline-none"
+            className="tabular-data mt-1 rounded-md border border-line bg-white px-3 py-2 text-sm text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none"
           >
             {months.map((month) => (
               <option key={month.key} value={month.key}>
@@ -99,10 +98,8 @@ function SeasonalityChart({ state }: SeasonalityChartProps) {
         </ResponsiveContainer>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2 border-t border-slate-200 pt-3">
-        <p className="text-xs text-muted">
-          {selected.fullLabel} · highlighted month
-        </p>
+      <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2 border-t border-line pt-3">
+        <p className="text-xs text-muted">{selected.fullLabel} · highlighted month</p>
         <p className="tabular-data text-sm font-medium text-ink">
           {formatNumber(selectedValue)} demo cases
         </p>

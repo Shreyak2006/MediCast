@@ -17,8 +17,7 @@ function DashboardPage() {
 
   const months = useMemo(() => getRecentMonths(12), [])
   const [monthKey, setMonthKey] = useState(months[months.length - 1].key)
-  const selectedMonth =
-    months.find((month) => month.key === monthKey) ?? months[months.length - 1]
+  const selectedMonth = months.find((month) => month.key === monthKey) ?? months[months.length - 1]
 
   useEffect(() => {
     let cancelled = false
@@ -57,7 +56,7 @@ function DashboardPage() {
     <section className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium uppercase tracking-[0.16em] text-brand-800">
+          <p className="text-xs font-medium uppercase tracking-[0.16em] text-accent">
             Operations overview
           </p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink">Dashboard</h1>
@@ -66,7 +65,7 @@ function DashboardPage() {
           </p>
         </div>
         {organization?.name && (
-          <div className="rounded-2xl border border-slate-200/70 bg-white/70 px-4 py-3 shadow-panel">
+          <div className="rounded-lg border border-line bg-white px-4 py-3 shadow-panel">
             <p className="text-xs text-muted">Organization</p>
             <p className="mt-1 text-sm font-medium text-ink">{organization.name}</p>
           </div>
@@ -74,7 +73,7 @@ function DashboardPage() {
       </div>
 
       {isLoading && (
-        <div className="rounded-2xl border border-slate-200/70 bg-white/70 px-5 py-8 text-sm text-muted shadow-panel">
+        <div className="rounded-lg border border-line bg-white px-5 py-8 text-sm text-muted shadow-panel">
           Loading inventory…
         </div>
       )}
@@ -82,14 +81,14 @@ function DashboardPage() {
       {!isLoading && error && (
         <p
           role="alert"
-          className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200"
+          className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200"
         >
           {error}
         </p>
       )}
 
       {!isLoading && !error && items.length === 0 && (
-        <div className="rounded-2xl border border-slate-200/70 bg-white/70 px-5 py-8 text-sm text-muted shadow-panel">
+        <div className="rounded-lg border border-line bg-white px-5 py-8 text-sm text-muted shadow-panel">
           No inventory data yet.
         </div>
       )}
@@ -97,21 +96,31 @@ function DashboardPage() {
       {!isLoading && !error && items.length > 0 && (
         <>
           <div className="grid gap-4 sm:grid-cols-3">
-            <div className="rounded-2xl border border-slate-200/70 bg-white/80 p-5 shadow-panel">
-              <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">Tracked medicines</p>
-              <p className="tabular-data mt-3 text-3xl font-semibold tracking-tight text-ink">{items.length}</p>
+            <div className="rounded-lg border border-line bg-white p-5 shadow-panel">
+              <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">
+                Tracked medicines
+              </p>
+              <p className="tabular-data mt-3 text-3xl font-semibold tracking-tight text-ink">
+                {items.length}
+              </p>
               <p className="mt-1 text-sm text-muted">Items in current inventory</p>
             </div>
-            <div className="rounded-2xl border border-slate-200/70 bg-white/80 p-5 shadow-panel">
-              <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">Units on hand</p>
+            <div className="rounded-lg border border-line bg-white p-5 shadow-panel">
+              <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">
+                Units on hand
+              </p>
               <p className="tabular-data mt-3 text-3xl font-semibold tracking-tight text-ink">
                 {formatNumber(totalUnits)}
               </p>
               <p className="mt-1 text-sm text-muted">Total tracked stock units</p>
             </div>
-            <div className="rounded-2xl border border-slate-200/70 bg-white/80 p-5 shadow-panel">
-              <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">30-day gap</p>
-              <p className={`tabular-data mt-3 text-3xl font-semibold tracking-tight ${unitsNeeded > 0 ? 'text-amber-700' : 'text-brand-800'}`}>
+            <div className="rounded-lg border border-line bg-white p-5 shadow-panel">
+              <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">
+                30-day gap
+              </p>
+              <p
+                className={`tabular-data mt-3 text-3xl font-semibold tracking-tight ${unitsNeeded > 0 ? 'text-signal-low' : 'text-accent'}`}
+              >
                 {formatNumber(unitsNeeded)}
               </p>
               <p className="mt-1 text-sm text-muted">
@@ -123,7 +132,7 @@ function DashboardPage() {
           <div>
             <div className="mb-3 flex items-center justify-between gap-3">
               <h2 className="text-lg font-semibold tracking-tight text-ink">Stock ledger</h2>
-              <p className="text-xs text-muted">Share of tracked units</p>
+              <p className="text-xs text-muted">Units by medicine</p>
             </div>
             <StockLedger items={items} />
           </div>
@@ -133,8 +142,13 @@ function DashboardPage() {
       <section aria-labelledby="demand-intelligence-heading" className="space-y-4 pt-2">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-medium uppercase tracking-[0.16em] text-brand-800">Planning signals</p>
-            <h2 id="demand-intelligence-heading" className="mt-2 text-xl font-semibold tracking-tight text-ink">
+            <p className="text-xs font-medium uppercase tracking-[0.16em] text-accent">
+              Planning signals
+            </p>
+            <h2
+              id="demand-intelligence-heading"
+              className="mt-2 text-xl font-semibold tracking-tight text-ink"
+            >
               Demand intelligence
             </h2>
             <p className="mt-1 text-sm text-muted">
@@ -146,7 +160,7 @@ function DashboardPage() {
             <select
               value={monthKey}
               onChange={(event) => setMonthKey(event.target.value)}
-              className="tabular-data mt-1.5 block rounded-xl border border-slate-300/80 bg-white px-3 py-2 text-sm text-ink shadow-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-200 focus:outline-none"
+              className="tabular-data mt-1.5 block rounded-md border border-line bg-white px-3 py-2 text-sm text-ink shadow-sm focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none"
             >
               {months.map((month) => (
                 <option key={month.key} value={month.key}>
@@ -158,10 +172,10 @@ function DashboardPage() {
         </div>
 
         <div className="grid gap-5 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-          <div className="rounded-2xl border border-slate-200/70 bg-white/80 p-6 shadow-panel">
+          <div className="rounded-lg border border-line bg-white p-6 shadow-panel">
             <MonthlyUseChart month={selectedMonth} medicines={items.map((item) => item.medicine)} />
           </div>
-          <div className="rounded-2xl border border-slate-200/70 bg-white/80 p-6 shadow-panel">
+          <div className="rounded-lg border border-line bg-white p-6 shadow-panel">
             <IndiaDengueMap month={selectedMonth} selectedState={organization?.state} />
           </div>
         </div>

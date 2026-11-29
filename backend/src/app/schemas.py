@@ -140,3 +140,60 @@ class JoinRequestCreate(BaseModel):
         if not value:
             raise ValueError("Organization code is required")
         return value
+
+
+class UserUpdate(BaseModel):
+    name: str
+    email: EmailStr
+
+    @field_validator("name")
+    @classmethod
+    def name_must_not_be_empty(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Name is required")
+        return value
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=1)
+    new_password: str = Field(min_length=8)
+
+
+class OrganizationUpdate(BaseModel):
+    name: str
+    code: str
+    state: str
+    district: str
+    pincode: str = Field(pattern=r"^[1-9][0-9]{5}$")
+    hospital_type: HospitalType
+
+    @field_validator("name", "state", "district")
+    @classmethod
+    def text_must_not_be_empty(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("This field is required")
+        return value
+
+    @field_validator("code")
+    @classmethod
+    def code_must_not_be_empty(cls, value: str) -> str:
+        value = value.strip().upper()
+        if not value:
+            raise ValueError("Organization code is required")
+        return value
+
+
+class MemberUpdate(BaseModel):
+    name: str
+    email: EmailStr
+    role: Role
+
+    @field_validator("name")
+    @classmethod
+    def name_must_not_be_empty(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Name is required")
+        return value

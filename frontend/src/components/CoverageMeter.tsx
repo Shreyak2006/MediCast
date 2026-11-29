@@ -15,10 +15,7 @@ function CoverageMeter({ current, target, shortfall }: CoverageMeterProps) {
     <div>
       <div className="flex items-baseline justify-between gap-3 text-xs text-muted">
         <span>
-          <span className="tabular-data font-medium text-ink">
-            {formatNumber(current)}
-          </span>{' '}
-          on hand
+          <span className="tabular-data font-medium text-ink">{formatNumber(current)}</span> on hand
         </span>
         <span>
           {shortfall > 0 ? (
@@ -30,9 +27,7 @@ function CoverageMeter({ current, target, shortfall }: CoverageMeterProps) {
             </>
           ) : (
             <>
-              <span className="tabular-data font-medium text-brand-800">
-                {formatNumber(surplus)}
-              </span>{' '}
+              <span className="tabular-data font-medium text-accent">{formatNumber(surplus)}</span>{' '}
               above target
             </>
           )}
@@ -45,9 +40,9 @@ function CoverageMeter({ current, target, shortfall }: CoverageMeterProps) {
         aria-valuemax={target}
         aria-valuenow={Math.min(current, target)}
         aria-valuetext={`${formatNumber(current)} of ${formatNumber(target)} target units on hand`}
-        className="mt-3 flex h-3 overflow-hidden rounded-full bg-slate-100"
+        className="mt-3 flex h-3 overflow-hidden rounded-full bg-paper"
       >
-        <div className="h-full bg-brand-600/80" style={{ width: `${covered * 100}%` }} />
+        <div className="h-full bg-accent" style={{ width: `${covered * 100}%` }} />
         <div className="h-full bg-amber-500/80" style={{ width: `${short * 100}%` }} />
       </div>
 
