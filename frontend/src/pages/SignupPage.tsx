@@ -57,8 +57,8 @@ function SignupPage() {
     }
 
     try {
-      await signup(nameValue, emailValue, password)
-      navigate('/organization')
+      const nextState = await signup(nameValue, emailValue, password)
+      navigate(nextState.organization ? '/dashboard' : '/organization')
     } catch (error) {
       setFormError(
         error instanceof Error ? error.message : 'Unable to create your account. Please try again.',

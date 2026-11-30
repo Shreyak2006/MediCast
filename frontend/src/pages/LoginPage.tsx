@@ -67,8 +67,8 @@ function LoginPage() {
     }
 
     try {
-      await login(emailValue, password)
-      navigate('/organization')
+      const nextState = await login(emailValue, password)
+      navigate(nextState.organization ? '/dashboard' : '/organization')
     } catch (error) {
       setFormError(error instanceof Error ? error.message : 'Unable to log in. Please try again.')
     }

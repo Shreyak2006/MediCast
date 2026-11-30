@@ -70,8 +70,8 @@ export type AuthState = {
 
 export type AuthContextValue = AuthState & {
   isLoading: boolean
-  login: (email: string, password: string) => Promise<void>
-  signup: (name: string, email: string, password: string) => Promise<void>
+  login: (email: string, password: string) => Promise<AuthState>
+  signup: (name: string, email: string, password: string) => Promise<AuthState>
   createOrganization: (input: CreateOrganizationInput) => Promise<string>
   joinOrganization: (code: string) => Promise<void>
   refresh: () => Promise<AuthState>

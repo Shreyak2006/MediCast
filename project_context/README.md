@@ -728,7 +728,7 @@ Routes and access rules:
 | `/` | Public | Landing page with Login and Sign Up buttons |
 | `/login` | Public | Email and password form |
 | `/signup` | Public | Name, email, and password form |
-| `/organization` | Logged in | Choose Create Organization or Join Organization; NavBar is visible |
+| `/organization` | Logged in, no organization | Choose Create Organization or Join Organization; redirects to `/dashboard` if one already exists |
 | `/dashboard` | Logged in + organization | Stock ledger + demo demand charts |
 | `/inventory` | Logged in + organization | Read-only for members; admin add/remove stock |
 | `/calculator` | Logged in + organization | Forecast result + demo seasonality chart |
@@ -780,7 +780,7 @@ Only the token is persisted in `localStorage`; everything else is fetched from t
 
 Flow details:
 
-1. Login and signup call `POST /api/auth/login` or `POST /api/auth/signup`, store the returned token, and navigate to `/organization`.
+1. Login and signup call `POST /api/auth/login` or `POST /api/auth/signup` and store the returned token. If the returned auth state already has an organization, the user goes straight to `/dashboard`; otherwise they continue to `/organization` to create or join one. Navigating directly to `/organization` with an existing organization also redirects to `/dashboard`.
 2. Create Organization posts the name, state, district, pincode, and hospital type to `POST /api/organizations`. The server generates a unique code such as `ORG-4X7K2`, creates the hospital row, makes the creator an admin, and returns the code before the user continues to `/dashboard`.
 3. Join Organization posts the code to `POST /api/organizations/join`. The server verifies the code and creates a pending `join_requests` row. The "Request sent" screen offers a **Check approval status** action that re-fetches the session; access is granted only after an admin accepts.
 4. The admin page is a member list by default. A user-plus icon in the header opens the pending join requests from `GET /api/admin/join-requests` as a top-anchored dialog over a blurred backdrop; a numeric badge shows the pending count. Accepting updates the user's hospital and role; rejecting marks the request resolved. Members are edited or removed with small row icons using `PUT /api/admin/members/{id}` and `DELETE /api/admin/members/{id}`, with a browser confirm and the current admin's own remove icon disabled.

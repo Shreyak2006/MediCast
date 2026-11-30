@@ -73,12 +73,16 @@ function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  async function login(email: string, password: string) {
-    setState(await authApi.login(email, password))
+  async function login(email: string, password: string): Promise<AuthState> {
+    const nextState = await authApi.login(email, password)
+    setState(nextState)
+    return nextState
   }
 
-  async function signup(name: string, email: string, password: string) {
-    setState(await authApi.signup(name, email, password))
+  async function signup(name: string, email: string, password: string): Promise<AuthState> {
+    const nextState = await authApi.signup(name, email, password)
+    setState(nextState)
+    return nextState
   }
 
   async function createOrganization(input: CreateOrganizationInput) {
