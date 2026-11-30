@@ -68,7 +68,7 @@ POST {{baseUrl}}/api/calculate
 Content-Type: application/json
 
 {
-  "medicine": "TB medicines",
+  "medicine": "Cholera medicines",
   "current_stock": 90,
   "yearly_sales": 1200,
   "days": 30

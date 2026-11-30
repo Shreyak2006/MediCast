@@ -17,7 +17,7 @@ type MonthlyUseChartProps = {
   medicines: string[]
 }
 
-const COLORS = ['#0f766e', '#b45309']
+const COLORS = ['rgb(var(--accent-rgb))', 'rgb(var(--warn-strong-rgb))']
 
 function formatDelta(delta: number) {
   if (delta === 0) return 'No change'
@@ -48,24 +48,24 @@ function MonthlyUseChart({ month, medicines }: MonthlyUseChartProps) {
               dataKey="medicine"
               axisLine={false}
               tickLine={false}
-              tick={{ fill: '#5b6b68', fontSize: 12 }}
+              tick={{ fill: 'rgb(var(--muted-rgb))', fontSize: 12 }}
               interval={0}
             />
             <YAxis
               axisLine={false}
               tickLine={false}
-              tick={{ fill: '#5b6b68', fontSize: 11 }}
+              tick={{ fill: 'rgb(var(--muted-rgb))', fontSize: 11 }}
               width={48}
               allowDecimals={false}
             />
             <Tooltip
-              cursor={{ fill: '#f5f7f6' }}
+              cursor={{ fill: 'rgb(var(--paper-rgb))' }}
               formatter={(value) => [`${formatNumber(Number(value))} units`, 'Used']}
               contentStyle={{
                 borderRadius: 10,
-                border: '1px solid #e2e8f0',
+                border: '1px solid rgb(var(--line-rgb))',
                 fontSize: 12,
-                boxShadow: '0 8px 24px rgba(16, 42, 39, 0.08)',
+                boxShadow: '0 8px 24px rgb(var(--shadow-rgb) / 0.10)',
               }}
             />
             <Bar dataKey="units" radius={[6, 6, 0, 0]} maxBarSize={72}>
@@ -76,7 +76,7 @@ function MonthlyUseChart({ month, medicines }: MonthlyUseChartProps) {
                 dataKey="units"
                 position="top"
                 formatter={(value) => formatNumber(Number(value))}
-                style={{ fill: '#102a27', fontSize: 12, fontWeight: 600 }}
+                style={{ fill: 'rgb(var(--ink-rgb))', fontSize: 12, fontWeight: 600 }}
               />
             </Bar>
           </BarChart>

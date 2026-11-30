@@ -1,55 +1,60 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { getMyUpdateLogs } from '../api/logs'
+import type { UpdateLogEntry, UpdateLogResponse } from '../api/types'
 import {
   Button,
+  CloseIcon,
   Field,
   IconButton,
   Input,
   Notice,
   PageHeader,
+  PencilIcon,
   Panel,
+  RefreshIcon,
+  SearchInput,
   StatusBadge,
 } from '../components/ui'
 import { useAuth } from '../context/useAuth'
+import { formatDateTime, formatNumber } from '../lib/format'
+import { filterBySearch } from '../lib/search'
 
 type Status = { type: 'success' | 'error'; message: string }
 
-function PencilIcon() {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      className="h-4 w-4"
-      aria-hidden="true"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="m13.2 3.8 3 3M4 16l.9-3.6L13.9 4a1.4 1.4 0 0 1 2 0l.1.1a1.4 1.4 0 0 1 0 2L7 14.5 3.4 15.5 4 16Z"
-      />
-    </svg>
-  )
+const SECTION_LABELS: Record<string, string> = {
+  profile: 'Profile',
+  organization: 'Organization',
+  members: 'Members',
+  join_requests: 'Join requests',
+  security: 'Security',
 }
 
-function CloseIcon() {
+function sectionLabel(section: string) {
+  return SECTION_LABELS[section] ?? section.replaceAll('_', ' ')
+}
+
+function sectionTone(
+  section: string,
+): 'neutral' | 'positive' | 'warning' | 'danger' {
+  if (section === 'security') return 'danger'
+  if (section === 'join_requests') return 'positive'
+  if (section === 'members') return 'warning'
+  return 'neutral'
+}
+
+function HistoryMetric({ label, value, note }: { label: string; value: string; note: string }) {
   return (
-    <svg
-      viewBox="0 0 20 20"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      className="h-4 w-4"
-      aria-hidden="true"
-    >
-      <path strokeLinecap="round" d="m5 5 10 10M15 5 5 15" />
-    </svg>
+    <div className="px-4 py-4 sm:px-5">
+      <p className="record-label">{label}</p>
+      <p className="tabular-data mt-2 text-2xl font-semibold tracking-tight text-ink">{value}</p>
+      <p className="mt-1 text-xs text-muted">{note}</p>
+    </div>
   )
 }
 
 function ProfilePage() {
-  const { user, organization, role, updateProfile, changePassword } = useAuth()
+  const { user, organization, role, updateProfile } = useAuth()
 
   const [isEditingProfile, setIsEditingProfile] = useState(false)
   const [name, setName] = useState(user?.name ?? '')
@@ -57,12 +62,48 @@ function ProfilePage() {
   const [profileStatus, setProfileStatus] = useState<Status | null>(null)
   const [isSavingProfile, setIsSavingProfile] = useState(false)
 
-  const [isEditingPassword, setIsEditingPassword] = useState(false)
-  const [currentPassword, setCurrentPassword] = useState('')
-  const [newPassword, setNewPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
-  const [passwordStatus, setPasswordStatus] = useState<Status | null>(null)
-  const [isSavingPassword, setIsSavingPassword] = useState(false)
+  const [logs, setLogs] = useState<UpdateLogResponse | null>(null)
+  const [logsLoading, setLogsLoading] = useState(true)
+  const [logsError, setLogsError] = useState('')
+  const [logQuery, setLogQuery] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+
+    getMyUpdateLogs()
+      .then((nextLogs) => {
+        if (!cancelled) {
+          setLogs(nextLogs)
+          setLogsError('')
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setLogsError(error instanceof Error ? error.message : 'Could not load update history.')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLogsLoading(false)
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const refreshLogs = useCallback(async () => {
+    setLogsLoading(true)
+    setLogsError('')
+    try {
+      setLogs(await getMyUpdateLogs())
+    } catch (error) {
+      setLogsError(error instanceof Error ? error.message : 'Could not load update history.')
+    } finally {
+      setLogsLoading(false)
+    }
+  }, [])
 
   function startProfileEdit() {
     setName(user?.name ?? '')
@@ -74,19 +115,6 @@ function ProfilePage() {
   function cancelProfileEdit() {
     setProfileStatus(null)
     setIsEditingProfile(false)
-  }
-
-  function startPasswordEdit() {
-    setCurrentPassword('')
-    setNewPassword('')
-    setConfirmPassword('')
-    setPasswordStatus(null)
-    setIsEditingPassword(true)
-  }
-
-  function cancelPasswordEdit() {
-    setPasswordStatus(null)
-    setIsEditingPassword(false)
   }
 
   async function handleProfileSubmit(event: FormEvent<HTMLFormElement>) {
@@ -103,6 +131,7 @@ function ProfilePage() {
       await updateProfile({ name: name.trim(), email: email.trim() })
       setProfileStatus({ type: 'success', message: 'Profile saved.' })
       setIsEditingProfile(false)
+      await refreshLogs()
     } catch (error) {
       setProfileStatus({
         type: 'error',
@@ -113,47 +142,6 @@ function ProfilePage() {
     }
   }
 
-  async function handlePasswordSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setPasswordStatus(null)
-
-    if (!currentPassword) {
-      setPasswordStatus({ type: 'error', message: 'Enter your current password.' })
-      return
-    }
-    if (newPassword.length < 8) {
-      setPasswordStatus({
-        type: 'error',
-        message: 'New password must be at least 8 characters.',
-      })
-      return
-    }
-    if (newPassword !== confirmPassword) {
-      setPasswordStatus({ type: 'error', message: 'New passwords do not match.' })
-      return
-    }
-
-    setIsSavingPassword(true)
-    try {
-      await changePassword({
-        current_password: currentPassword,
-        new_password: newPassword,
-      })
-      setCurrentPassword('')
-      setNewPassword('')
-      setConfirmPassword('')
-      setPasswordStatus({ type: 'success', message: 'Password updated.' })
-      setIsEditingPassword(false)
-    } catch (error) {
-      setPasswordStatus({
-        type: 'error',
-        message: error instanceof Error ? error.message : 'Could not update password.',
-      })
-    } finally {
-      setIsSavingPassword(false)
-    }
-  }
-
   const profileRows = [
     { label: 'Full name', value: user?.name ?? '—' },
     { label: 'Email address', value: user?.email ?? '—' },
@@ -161,12 +149,25 @@ function ProfilePage() {
     { label: 'User ID', value: user?.id ?? '—', mono: true },
   ]
 
+  const visibleEntries = filterBySearch(
+    logs?.entries ?? [],
+    logQuery,
+    (entry: UpdateLogEntry) => [
+      entry.summary,
+      sectionLabel(entry.section),
+      entry.action,
+      entry.subjectLabel ?? '',
+      entry.actorName,
+      ...entry.changedFields,
+    ],
+  )
+
   return (
     <section className="space-y-6">
       <PageHeader
         kicker="Account"
         title="Profile"
-        description="Your account details and sign-in settings."
+        description="Your account details and a record of the changes you have made."
         actions={<StatusBadge tone="neutral">{role ?? 'No role'}</StatusBadge>}
       />
 
@@ -243,74 +244,142 @@ function ProfilePage() {
       </Panel>
 
       <Panel
-        title="Password"
-        description="Hidden for security. Change it with your current password."
+        title="Update history"
+        description="Changes you made to your profile, organization, members, and password."
         actions={
-          <IconButton
-            label={isEditingPassword ? 'Cancel editing password' : 'Change password'}
-            onClick={isEditingPassword ? cancelPasswordEdit : startPasswordEdit}
-            disabled={isSavingPassword}
-          >
-            {isEditingPassword ? <CloseIcon /> : <PencilIcon />}
-          </IconButton>
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <SearchInput
+              id="update-history-search"
+              label="Search update history"
+              placeholder="Search history…"
+              value={logQuery}
+              onChange={setLogQuery}
+            />
+            <IconButton
+              label="Refresh update history"
+              onClick={() => void refreshLogs()}
+              disabled={logsLoading}
+            >
+              <RefreshIcon />
+            </IconButton>
+          </div>
         }
       >
-        {isEditingPassword ? (
-          <form onSubmit={handlePasswordSubmit} className="space-y-4">
-            <Field label="Current password" htmlFor="current-password">
-              <Input
-                id="current-password"
-                type="password"
-                value={currentPassword}
-                onChange={(event) => setCurrentPassword(event.target.value)}
-                autoComplete="current-password"
-                required
-              />
-            </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="New password" htmlFor="new-password" hint="At least 8 characters.">
-                <Input
-                  id="new-password"
-                  type="password"
-                  value={newPassword}
-                  onChange={(event) => setNewPassword(event.target.value)}
-                  autoComplete="new-password"
-                  required
-                />
-              </Field>
-              <Field label="Confirm new password" htmlFor="confirm-password">
-                <Input
-                  id="confirm-password"
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(event) => setConfirmPassword(event.target.value)}
-                  autoComplete="new-password"
-                  required
-                />
-              </Field>
-            </div>
-            {passwordStatus && <Notice type={passwordStatus.type}>{passwordStatus.message}</Notice>}
-            <div className="flex justify-end gap-2 border-t border-line pt-4">
-              <Button type="button" variant="secondary" onClick={cancelPasswordEdit}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isSavingPassword}>
-                {isSavingPassword ? 'Updating…' : 'Update password'}
-              </Button>
-            </div>
-          </form>
+        {logsError && <Notice type="error">{logsError}</Notice>}
+
+        {logsLoading && !logs ? (
+          <p className="text-sm text-muted">Loading update history…</p>
+        ) : !logs ? (
+          <p className="text-sm text-muted">Update history is unavailable right now.</p>
         ) : (
-          <>
-            {passwordStatus && (
-              <div className="mb-4">
-                <Notice type={passwordStatus.type}>{passwordStatus.message}</Notice>
+          <div className="space-y-6">
+            <div className="divide-y divide-line rounded-md border border-line bg-paper sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+              <HistoryMetric
+                label="Updates recorded"
+                value={formatNumber(logs.totalUpdates)}
+                note="Changes made by you"
+              />
+              <HistoryMetric
+                label="Fields changed"
+                value={formatNumber(logs.totalFieldsChanged)}
+                note="Across recorded updates"
+              />
+              <HistoryMetric
+                label="Last update"
+                value={
+                  logs.lastUpdatedAt ? formatDateTime(logs.lastUpdatedAt) : 'No updates yet'
+                }
+                note="Most recent activity"
+              />
+            </div>
+
+            {logs.bySection.length > 0 && (
+              <div>
+                <p className="record-label mb-3">By section</p>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {logs.bySection.map((section) => (
+                    <div
+                      key={section.section}
+                      className="rounded-md border border-line bg-surface px-4 py-3"
+                    >
+                      <p className="text-xs font-medium text-ink">{sectionLabel(section.section)}</p>
+                      <p className="tabular-data mt-2 text-xl font-semibold text-ink">
+                        {formatNumber(section.updates)}
+                        <span className="ml-1 text-xs font-normal text-muted">updates</span>
+                      </p>
+                      <p className="tabular-data mt-1 text-xs text-muted">
+                        {formatNumber(section.fieldsChanged)} fields changed
+                      </p>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
-            <div className="rounded-md border border-line bg-paper px-4 py-4">
-              <p className="text-sm font-medium text-ink">Password is hidden</p>
-              <p className="mt-1 text-xs text-muted">Use the edit icon to set a new password.</p>
+
+            <div>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <p className="record-label">Timeline</p>
+                <p className="text-xs text-muted">Latest 50 updates</p>
+              </div>
+
+              {logs.entries.length === 0 ? (
+                <div className="rounded-md border border-dashed border-line bg-paper px-5 py-10 text-center">
+                  <p className="text-sm font-medium text-ink">No updates recorded yet.</p>
+                  <p className="mt-1 text-xs text-muted">
+                    Saving changes to your profile or organization will appear here.
+                  </p>
+                </div>
+              ) : visibleEntries.length === 0 ? (
+                <p className="rounded-md border border-dashed border-line bg-paper px-5 py-8 text-center text-sm text-muted">
+                  No updates match “{logQuery}”.
+                </p>
+              ) : (
+                <ol className="divide-y divide-line rounded-md border border-line bg-surface">
+                  {visibleEntries.map((entry) => (
+                    <li
+                      key={entry.id}
+                      className="grid gap-3 px-4 py-4 first:pt-4 last:pb-4 sm:grid-cols-[9.5rem_minmax(0,1fr)_auto] sm:items-start"
+                    >
+                      <div>
+                        <StatusBadge tone={sectionTone(entry.section)}>
+                          {sectionLabel(entry.section)}
+                        </StatusBadge>
+                        <p className="tabular-data mt-2 text-[11px] text-muted">
+                          {formatDateTime(entry.createdAt)}
+                        </p>
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-ink">{entry.summary}</p>
+                        <p className="mt-1 text-xs text-muted">
+                          {entry.subjectLabel
+                            ? `Record: ${entry.subjectLabel}`
+                            : `By ${entry.actorName}`}
+                        </p>
+                        {entry.changedFields.length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {entry.changedFields.map((field) => (
+                              <span
+                                key={field}
+                                className="rounded border border-line bg-paper px-2 py-0.5 text-[11px] text-muted"
+                              >
+                                {field}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <div className="text-left sm:text-right">
+                        <p className="tabular-data text-lg font-semibold text-ink">
+                          {formatNumber(entry.changedFieldCount)}
+                        </p>
+                        <p className="record-label">fields</p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              )}
             </div>
-          </>
+          </div>
         )}
       </Panel>
     </section>

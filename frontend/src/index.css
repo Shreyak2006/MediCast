@@ -1,31 +1,92 @@
 @import 'tailwindcss';
 @config '../tailwind.config.ts';
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   color-scheme: light;
-  --paper: #f6f8f5;
-  --surface: #ffffff;
-  --line: #d7deda;
-  --ink: #122b28;
-  --muted: #5d6b67;
-  --accent: #0f6b60;
-  --accent-soft: #e3f1ed;
-  --warn: #a24b16;
-  --danger: #a12b2b;
+
+  --canvas-rgb: 246 248 245;
+  --paper-rgb: 246 248 245;
+  --surface-rgb: 255 255 255;
+  --line-rgb: 215 222 218;
+  --ink-rgb: 18 43 40;
+  --muted-rgb: 93 107 103;
+  --accent-rgb: 15 107 96;
+  --accent-dark-rgb: 11 80 72;
+  --accent-soft-rgb: 227 241 237;
+  --signal-ok-rgb: 15 107 96;
+  --signal-low-rgb: 162 75 22;
+  --danger-rgb: 161 43 43;
+
+  --success-bg-rgb: 236 253 245;
+  --success-ink-rgb: 6 95 70;
+  --success-line-rgb: 167 243 208;
+  --warn-bg-rgb: 255 251 235;
+  --warn-ink-rgb: 162 75 22;
+  --warn-line-rgb: 253 230 138;
+  --warn-strong-rgb: 245 158 11;
+  --danger-bg-rgb: 254 242 242;
+  --danger-ink-rgb: 185 28 28;
+  --danger-line-rgb: 254 202 202;
+
+  --map-1-rgb: 238 246 244;
+  --map-2-rgb: 211 233 228;
+  --map-3-rgb: 166 210 201;
+  --map-4-rgb: 110 178 165;
+  --map-5-rgb: 15 118 110;
+
+  --shadow-rgb: 18 43 40;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --canvas-rgb: 11 23 21;
+  --paper-rgb: 15 30 27;
+  --surface-rgb: 21 39 35;
+  --line-rgb: 47 70 65;
+  --ink-rgb: 226 238 233;
+  --muted-rgb: 154 177 170;
+  --accent-rgb: 91 191 174;
+  --accent-dark-rgb: 64 158 143;
+  --accent-soft-rgb: 25 55 50;
+  --signal-ok-rgb: 91 191 174;
+  --signal-low-rgb: 235 168 94;
+  --danger-rgb: 248 113 113;
+
+  --success-bg-rgb: 16 52 43;
+  --success-ink-rgb: 134 234 190;
+  --success-line-rgb: 22 78 64;
+  --warn-bg-rgb: 61 42 19;
+  --warn-ink-rgb: 245 188 112;
+  --warn-line-rgb: 99 70 28;
+  --warn-strong-rgb: 214 148 48;
+  --danger-bg-rgb: 61 28 30;
+  --danger-ink-rgb: 248 160 160;
+  --danger-line-rgb: 100 44 47;
+
+  --map-1-rgb: 25 55 50;
+  --map-2-rgb: 30 72 65;
+  --map-3-rgb: 40 94 85;
+  --map-4-rgb: 55 122 110;
+  --map-5-rgb: 91 191 174;
+
+  --shadow-rgb: 0 0 0;
 }
 
 @layer base {
   html {
-    background: var(--paper);
+    background: rgb(var(--canvas-rgb));
     scrollbar-gutter: stable;
   }
 
   body {
     margin: 0;
     min-width: 320px;
-    color: var(--ink);
+    color: rgb(var(--ink-rgb));
     font-family: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
-    background: var(--paper);
+    background: rgb(var(--canvas-rgb));
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -36,12 +97,12 @@
   }
 
   ::selection {
-    background: var(--accent-soft);
-    color: var(--accent);
+    background: rgb(var(--accent-soft-rgb));
+    color: rgb(var(--accent-rgb));
   }
 
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid rgb(var(--accent-rgb));
     outline-offset: 2px;
   }
 
@@ -60,27 +121,27 @@
   }
 
   .input-control {
-    @apply w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm text-ink placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:bg-paper disabled:text-muted;
+    @apply w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:bg-paper disabled:text-muted;
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-canvas transition-colors hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none;
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-white px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-paper disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-paper disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none;
   }
 
   .btn-danger {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 bg-white px-4 py-2.5 text-sm font-medium text-red-700 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-danger-line bg-surface px-4 py-2.5 text-sm font-medium text-danger-ink transition-colors hover:bg-danger-bg disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none;
   }
 
   .notice-error {
-    @apply rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700;
+    @apply rounded-lg border border-danger-line bg-danger-bg px-3.5 py-2.5 text-sm text-danger-ink;
   }
 
   .notice-success {
-    @apply rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800;
+    @apply rounded-lg border border-success-line bg-success-bg px-3.5 py-2.5 text-sm text-success-ink;
   }
 
   .data-table {

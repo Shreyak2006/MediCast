@@ -4,7 +4,7 @@ import { useAuth } from '../context/useAuth'
 
 function linkClass(isActive: boolean) {
   return `rounded-lg px-3 py-2 text-sm font-medium transition-colors motion-reduce:transition-none ${
-    isActive ? 'bg-accent-soft/80 text-accent' : 'text-muted hover:bg-white hover:text-ink'
+    isActive ? 'bg-accent-soft/80 text-accent' : 'text-muted hover:bg-surface hover:text-ink'
   }`
 }
 
@@ -59,11 +59,11 @@ function NavBar() {
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-white backdrop-blur-xl">
+    <header className="sticky top-0 z-30 border-b border-line bg-surface backdrop-blur-xl">
       <nav className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <div className="flex min-w-0 items-center gap-4 sm:gap-6">
           <NavLink to="/dashboard" className="group flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-md bg-accent text-sm font-bold text-white ">
+            <span className="flex h-9 w-9 items-center justify-center rounded-md bg-accent text-sm font-bold text-canvas ">
               M
             </span>
             <span className="text-lg font-semibold tracking-tight text-ink">MediCast</span>
@@ -99,7 +99,7 @@ function NavBar() {
             aria-label="Open profile menu"
             aria-haspopup="menu"
             aria-expanded={isMenuOpen}
-            className="flex items-center gap-2 rounded-md border border-line bg-white p-1 pr-2.5 transition-colors hover:bg-white focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none"
+            className="flex items-center gap-2 rounded-md border border-line bg-surface p-1 pr-2.5 transition-colors hover:bg-surface focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none"
           >
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-soft text-xs font-semibold text-accent">
               {getInitials(user?.name)}
@@ -122,7 +122,7 @@ function NavBar() {
           {isMenuOpen && (
             <div
               role="menu"
-              className="absolute right-0 mt-2 w-60 rounded-lg border border-line bg-white p-1.5 shadow-panel backdrop-blur-xl"
+              className="absolute right-0 mt-2 w-60 rounded-lg border border-line bg-surface p-1.5 shadow-panel backdrop-blur-xl"
             >
               <div className="mb-1 rounded-md bg-paper px-3 py-2.5">
                 <p className="truncate text-sm font-medium text-ink">{user?.name}</p>
@@ -138,7 +138,7 @@ function NavBar() {
                 Profile
               </NavLink>
               <NavLink
-                to="/organization-info"
+                to="/settings"
                 role="menuitem"
                 onClick={() => setIsMenuOpen(false)}
                 className="block rounded-lg px-3 py-2 text-sm text-ink transition-colors hover:bg-paper motion-reduce:transition-none"

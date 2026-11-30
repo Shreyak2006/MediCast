@@ -9,7 +9,13 @@ type IndiaDengueMapProps = {
   selectedState?: string
 }
 
-const SCALE = ['#eef6f4', '#d3e9e4', '#a6d2c9', '#6eb2a5', '#0f766e']
+const SCALE = [
+  'rgb(var(--map-1-rgb))',
+  'rgb(var(--map-2-rgb))',
+  'rgb(var(--map-3-rgb))',
+  'rgb(var(--map-4-rgb))',
+  'rgb(var(--map-5-rgb))',
+]
 
 function fillFor(cases: number, max: number) {
   const ratio = max > 0 ? cases / max : 0
@@ -65,12 +71,16 @@ function IndiaDengueMap({ month, selectedState }: IndiaDengueMapProps) {
                   key={location.id}
                   d={location.path}
                   fill={fillFor(cases, max)}
-                  stroke={isSelected || isActive ? '#b45309' : '#ffffff'}
+                  stroke={
+                    isSelected || isActive
+                      ? 'rgb(var(--warn-strong-rgb))'
+                      : 'rgb(var(--surface-rgb))'
+                  }
                   strokeWidth={isSelected || isActive ? 2.4 : 0.8}
                   tabIndex={0}
                   role="button"
                   aria-label={`${location.name}: ${formatNumber(cases)} demo cases`}
-                  className="cursor-pointer outline-none transition-[stroke-width,fill] focus-visible:stroke-[#b45309] motion-reduce:transition-none"
+                  className="cursor-pointer outline-none transition-[stroke-width,fill] focus-visible:stroke-[rgb(var(--warn-strong-rgb))] motion-reduce:transition-none"
                   onMouseEnter={() => setActiveState(location.name)}
                   onFocus={() => setActiveState(location.name)}
                   onClick={() => setActiveState(location.name)}

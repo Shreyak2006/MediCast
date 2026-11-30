@@ -6,9 +6,9 @@ type CoverStatusProps = {
 }
 
 const TONES: Record<CoverLevel, string> = {
-  good: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-  watch: 'bg-amber-50 text-signal-low ring-signal-low/30',
-  critical: 'bg-red-50 text-red-700 ring-red-200',
+  good: 'bg-success-bg text-success-ink ring-success-line',
+  watch: 'bg-warn-bg text-signal-low ring-signal-low/30',
+  critical: 'bg-danger-bg text-danger-ink ring-danger-line',
   unknown: 'bg-paper text-ink ring-line',
 }
 

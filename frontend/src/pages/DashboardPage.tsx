@@ -65,7 +65,7 @@ function DashboardPage() {
           </p>
         </div>
         {organization?.name && (
-          <div className="rounded-lg border border-line bg-white px-4 py-3 shadow-panel">
+          <div className="rounded-lg border border-line bg-surface px-4 py-3 shadow-panel">
             <p className="text-xs text-muted">Organization</p>
             <p className="mt-1 text-sm font-medium text-ink">{organization.name}</p>
           </div>
@@ -73,7 +73,7 @@ function DashboardPage() {
       </div>
 
       {isLoading && (
-        <div className="rounded-lg border border-line bg-white px-5 py-8 text-sm text-muted shadow-panel">
+        <div className="rounded-lg border border-line bg-surface px-5 py-8 text-sm text-muted shadow-panel">
           Loading inventory…
         </div>
       )}
@@ -81,14 +81,14 @@ function DashboardPage() {
       {!isLoading && error && (
         <p
           role="alert"
-          className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200"
+          className="rounded-lg bg-danger-bg px-4 py-3 text-sm text-danger-ink ring-1 ring-danger-line"
         >
           {error}
         </p>
       )}
 
       {!isLoading && !error && items.length === 0 && (
-        <div className="rounded-lg border border-line bg-white px-5 py-8 text-sm text-muted shadow-panel">
+        <div className="rounded-lg border border-line bg-surface px-5 py-8 text-sm text-muted shadow-panel">
           No inventory data yet.
         </div>
       )}
@@ -96,7 +96,7 @@ function DashboardPage() {
       {!isLoading && !error && items.length > 0 && (
         <>
           <div className="grid gap-4 sm:grid-cols-3">
-            <div className="rounded-lg border border-line bg-white p-5 shadow-panel">
+            <div className="rounded-lg border border-line bg-surface p-5 shadow-panel">
               <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">
                 Tracked medicines
               </p>
@@ -105,7 +105,7 @@ function DashboardPage() {
               </p>
               <p className="mt-1 text-sm text-muted">Items in current inventory</p>
             </div>
-            <div className="rounded-lg border border-line bg-white p-5 shadow-panel">
+            <div className="rounded-lg border border-line bg-surface p-5 shadow-panel">
               <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">
                 Units on hand
               </p>
@@ -114,7 +114,7 @@ function DashboardPage() {
               </p>
               <p className="mt-1 text-sm text-muted">Total tracked stock units</p>
             </div>
-            <div className="rounded-lg border border-line bg-white p-5 shadow-panel">
+            <div className="rounded-lg border border-line bg-surface p-5 shadow-panel">
               <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">
                 30-day gap
               </p>
@@ -160,7 +160,7 @@ function DashboardPage() {
             <select
               value={monthKey}
               onChange={(event) => setMonthKey(event.target.value)}
-              className="tabular-data mt-1.5 block rounded-md border border-line bg-white px-3 py-2 text-sm text-ink shadow-sm focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none"
+              className="tabular-data mt-1.5 block rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink shadow-sm focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none"
             >
               {months.map((month) => (
                 <option key={month.key} value={month.key}>
@@ -172,10 +172,10 @@ function DashboardPage() {
         </div>
 
         <div className="grid gap-5 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-          <div className="rounded-lg border border-line bg-white p-6 shadow-panel">
+          <div className="rounded-lg border border-line bg-surface p-6 shadow-panel">
             <MonthlyUseChart month={selectedMonth} medicines={items.map((item) => item.medicine)} />
           </div>
-          <div className="rounded-lg border border-line bg-white p-6 shadow-panel">
+          <div className="rounded-lg border border-line bg-surface p-6 shadow-panel">
             <IndiaDengueMap month={selectedMonth} selectedState={organization?.state} />
           </div>
         </div>

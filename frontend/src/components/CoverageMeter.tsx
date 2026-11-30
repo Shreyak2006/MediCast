@@ -43,7 +43,7 @@ function CoverageMeter({ current, target, shortfall }: CoverageMeterProps) {
         className="mt-3 flex h-3 overflow-hidden rounded-full bg-paper"
       >
         <div className="h-full bg-accent" style={{ width: `${covered * 100}%` }} />
-        <div className="h-full bg-amber-500/80" style={{ width: `${short * 100}%` }} />
+        <div className="h-full bg-warn-strong/80" style={{ width: `${short * 100}%` }} />
       </div>
 
       <div className="mt-2 flex items-baseline justify-between text-xs text-muted">

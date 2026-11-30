@@ -12,6 +12,7 @@ from ..schemas import (
     OrganizationUpdate,
 )
 from ..security import generate_join_code
+from ..update_logs import diff_fields, record_update
 
 router = APIRouter(prefix="/api/organizations", tags=["organizations"])
 
@@ -151,6 +152,40 @@ def update_organization(
     payload: OrganizationUpdate, admin: dict = Depends(get_admin_user)
 ):
     with get_connection() as connection:
+        current = connection.execute(
+            """
+            select name, join_code, state, district, pincode, hospital_type
+            from hospitals where id = %s
+            """,
+            (admin["hospital_id"],),
+        ).fetchone()
+        changed = diff_fields(
+            {
+                "name": current["name"],
+                "code": current["join_code"],
+                "state": current["state"],
+                "district": current["district"],
+                "pincode": current["pincode"],
+                "hospital_type": current["hospital_type"],
+            },
+            {
+                "name": payload.name,
+                "code": payload.code,
+                "state": payload.state,
+                "district": payload.district,
+                "pincode": payload.pincode,
+                "hospital_type": payload.hospital_type,
+            },
+            {
+                "name": "Organization name",
+                "code": "Join code",
+                "state": "State",
+                "district": "District",
+                "pincode": "Pincode",
+                "hospital_type": "Hospital type",
+            },
+        )
+
         try:
             hospital = connection.execute(
                 """
@@ -174,6 +209,17 @@ def update_organization(
             raise HTTPException(
                 status_code=409, detail="An organization with this code already exists"
             )
+
+        record_update(
+            connection,
+            actor=admin,
+            hospital_id=admin["hospital_id"],
+            section="organization",
+            action="update",
+            subject_label=current["name"],
+            summary="Updated organization details",
+            changed_fields=changed,
+        )
 
     return OrganizationResponse(
         id=str(hospital["id"]),
@@ -215,7 +261,13 @@ def read_members(user: dict = Depends(get_current_user)):
 def leave_organization(user: dict = Depends(get_current_user)):
     with get_connection() as connection:
         current = connection.execute(
-            "select role from users where id = %s", (user["id"],)
+            """
+            select u.role, h.name as hospital_name
+            from users u
+            left join hospitals h on h.id = u.hospital_id
+            where u.id = %s
+            """,
+            (user["id"],),
         ).fetchone()
         if current["role"] == "admin":
             raise HTTPException(
@@ -225,5 +277,15 @@ def leave_organization(user: dict = Depends(get_current_user)):
         connection.execute(
             "update users set hospital_id = null, role = 'staff' where id = %s",
             (user["id"],),
+        )
+        record_update(
+            connection,
+            actor=user,
+            hospital_id=user["hospital_id"],
+            section="organization",
+            action="leave",
+            subject_label=current["hospital_name"],
+            summary="Left organization",
+            changed_fields=["Membership"],
         )
         return build_auth_state(connection, user["id"]).model_dump()

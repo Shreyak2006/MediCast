@@ -40,6 +40,80 @@ export type BackendPendingRequest = {
   requested_at: string
 }
 
+export type UpdateLogEntry = {
+  id: string
+  section: string
+  action: string
+  actorName: string
+  subjectLabel: string | null
+  summary: string
+  changedFields: string[]
+  changedFieldCount: number
+  createdAt: string
+}
+
+export type SectionCount = {
+  section: string
+  updates: number
+  fieldsChanged: number
+}
+
+export type UpdateLogResponse = {
+  totalUpdates: number
+  totalFieldsChanged: number
+  lastUpdatedAt: string | null
+  bySection: SectionCount[]
+  entries: UpdateLogEntry[]
+}
+
+export type BackendUpdateLogEntry = {
+  id: string
+  section: string
+  action: string
+  actor_name: string
+  subject_label: string | null
+  summary: string
+  changed_fields: string[]
+  changed_field_count: number
+  created_at: string
+}
+
+export type BackendUpdateLogResponse = {
+  total_updates: number
+  total_fields_changed: number
+  last_updated_at: string | null
+  by_section: Array<{
+    section: string
+    updates: number
+    fields_changed: number
+  }>
+  entries: BackendUpdateLogEntry[]
+}
+
+export function mapUpdateLogResponse(payload: BackendUpdateLogResponse): UpdateLogResponse {
+  return {
+    totalUpdates: payload.total_updates,
+    totalFieldsChanged: payload.total_fields_changed,
+    lastUpdatedAt: payload.last_updated_at,
+    bySection: payload.by_section.map((section) => ({
+      section: section.section,
+      updates: section.updates,
+      fieldsChanged: section.fields_changed,
+    })),
+    entries: payload.entries.map((entry) => ({
+      id: entry.id,
+      section: entry.section,
+      action: entry.action,
+      actorName: entry.actor_name,
+      subjectLabel: entry.subject_label,
+      summary: entry.summary,
+      changedFields: entry.changed_fields ?? [],
+      changedFieldCount: entry.changed_field_count,
+      createdAt: entry.created_at,
+    })),
+  }
+}
+
 export function mapAuthState(payload: BackendAuthState): AuthState {
   return {
     user: {

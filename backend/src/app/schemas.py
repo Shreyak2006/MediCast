@@ -197,3 +197,29 @@ class MemberUpdate(BaseModel):
         if not value:
             raise ValueError("Name is required")
         return value
+
+
+class UpdateLogEntry(BaseModel):
+    id: str
+    section: str
+    action: str
+    actor_name: str
+    subject_label: str | None = None
+    summary: str
+    changed_fields: list[str]
+    changed_field_count: int
+    created_at: str
+
+
+class SectionCount(BaseModel):
+    section: str
+    updates: int
+    fields_changed: int
+
+
+class UpdateLogResponse(BaseModel):
+    total_updates: int
+    total_fields_changed: int
+    last_updated_at: str | None = None
+    by_section: list[SectionCount]
+    entries: list[UpdateLogEntry]

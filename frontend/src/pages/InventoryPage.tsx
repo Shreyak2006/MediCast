@@ -15,11 +15,13 @@ import {
   PageHeader,
   Panel,
   PlusIcon,
+  SearchInput,
   StatusBadge,
 } from '../components/ui'
 import { useAuth } from '../context/useAuth'
 import { getCoverInfo } from '../lib/cover'
 import { formatNumber } from '../lib/format'
+import { filterBySearch } from '../lib/search'
 
 const POSITIVE_WHOLE_NUMBER = /^\d+$/
 
@@ -70,6 +72,7 @@ function InventoryPage() {
   const [medicine, setMedicine] = useState('')
   const [isLoadingMedicines, setIsLoadingMedicines] = useState(true)
   const [medicinesError, setMedicinesError] = useState('')
+  const [medicineQuery, setMedicineQuery] = useState('')
 
   const [mode, setMode] = useState<StockAction>('add')
   const [quantity, setQuantity] = useState('')
@@ -234,7 +237,18 @@ function InventoryPage() {
     item,
     cover: getCoverInfo(item.medicine, item.quantity),
   }))
+  const visibleCoverItems = filterBySearch(
+    coverByMedicine,
+    medicineQuery,
+    ({ item }) => [item.medicine],
+  )
+  const visibleMedicines = visibleCoverItems.map(({ item }) => item)
   const restockItems = coverByMedicine.filter(({ cover }) => cover.neededUnits > 0)
+  const visibleRestockItems = filterBySearch(
+    restockItems,
+    medicineQuery,
+    ({ item }) => [item.medicine],
+  )
   const totalNeeded = restockItems.reduce((sum, { cover }) => sum + cover.neededUnits, 0)
   const formDisabled = isLoadingMedicines || (!isAdding && medicines.length === 0)
   const describedBy =
@@ -271,7 +285,7 @@ function InventoryPage() {
       {confirmation && <Notice type="success">{confirmation}</Notice>}
 
       {!isAdmin && (
-        <p className="rounded-md border border-line bg-white px-4 py-3 text-sm text-muted">
+        <p className="rounded-md border border-line bg-surface px-4 py-3 text-sm text-muted">
           Inventory is read-only for members. Contact an admin to add or remove stock.
         </p>
       )}
@@ -305,15 +319,29 @@ function InventoryPage() {
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <Panel
           title="Stock ledger"
-          description="On-hand units and cover estimates for each medicine."
+          description={`On-hand units and cover estimates for each medicine. Showing ${formatNumber(visibleMedicines.length)} of ${formatNumber(medicines.length)}.`}
+          actions={
+            <SearchInput
+              id="inventory-search"
+              label="Search medicines"
+              placeholder="Search medicines…"
+              value={medicineQuery}
+              onChange={setMedicineQuery}
+            />
+          }
         >
           {isLoadingMedicines ? (
             <p className="text-sm text-muted">Loading stock ledger…</p>
           ) : (
             <StockLedger
-              items={medicines}
+              items={visibleMedicines}
               onAction={isAdmin ? openModal : undefined}
               showCoverage
+              emptyMessage={
+                medicineQuery.trim()
+                  ? `No medicines match “${medicineQuery.trim()}”`
+                  : 'No medicines yet'
+              }
             />
           )}
         </Panel>
@@ -322,12 +350,16 @@ function InventoryPage() {
           {isLoadingMedicines ? (
             <p className="text-sm text-muted">Loading restock needs…</p>
           ) : restockItems.length === 0 ? (
-            <p className="rounded-md bg-emerald-50 px-4 py-3 text-sm text-emerald-800 ring-1 ring-inset ring-emerald-200">
+            <p className="rounded-md bg-success-bg px-4 py-3 text-sm text-success-ink ring-1 ring-inset ring-success-line">
               All medicines meet the 30-day target.
+            </p>
+          ) : visibleRestockItems.length === 0 ? (
+            <p className="rounded-md border border-dashed border-line bg-paper px-4 py-6 text-center text-sm text-muted">
+              No medicines in the restock queue match “{medicineQuery.trim()}”.
             </p>
           ) : (
             <ul className="divide-y divide-line">
-              {restockItems.map(({ item, cover }) => (
+              {visibleRestockItems.map(({ item, cover }) => (
                 <li
                   key={item.medicine}
                   className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
@@ -492,7 +524,7 @@ function InventoryPage() {
                 )}
 
                 {selectedItem && currentCover && (
-                  <div id="stock-cover" className="rounded-md border border-line bg-white p-4">
+                  <div id="stock-cover" className="rounded-md border border-line bg-surface p-4">
                     <p className="record-label">Cover outlook · demo usage</p>
                     <div className="mt-3 grid gap-4 sm:grid-cols-2 sm:divide-x sm:divide-line">
                       <div>

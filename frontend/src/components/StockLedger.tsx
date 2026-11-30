@@ -75,7 +75,7 @@ function StockLedger({
 
   return (
     <>
-      <div className="hidden overflow-hidden rounded-md border border-line bg-white sm:block">
+      <div className="hidden overflow-hidden rounded-md border border-line bg-surface sm:block">
         <table className="data-table">
           <thead>
             <tr>
@@ -120,7 +120,7 @@ function StockLedger({
         </table>
       </div>
 
-      <ul className="divide-y divide-line rounded-md border border-line bg-white sm:hidden">
+      <ul className="divide-y divide-line rounded-md border border-line bg-surface sm:hidden">
         {items.map((item) => (
           <li key={item.medicine} className="px-4 py-4">
             <div className="flex items-baseline justify-between gap-3">

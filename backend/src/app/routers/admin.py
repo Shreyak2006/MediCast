@@ -4,6 +4,7 @@ from psycopg.errors import UniqueViolation
 from ..db import get_connection
 from ..dependencies import get_admin_user
 from ..schemas import MemberResponse, MemberUpdate, PendingRequestResponse
+from ..update_logs import diff_fields, record_update
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -36,8 +37,10 @@ def list_join_requests(admin: dict = Depends(get_admin_user)):
 def _get_pending_request(connection, request_id: int, hospital_id: int) -> dict:
     request = connection.execute(
         """
-        select id, user_id, status from join_requests
-        where id = %s and hospital_id = %s
+        select jr.id, jr.user_id, jr.status, u.name as user_name
+        from join_requests jr
+        join users u on u.id = jr.user_id
+        where jr.id = %s and jr.hospital_id = %s
         """,
         (request_id, hospital_id),
     ).fetchone()
@@ -70,6 +73,16 @@ def accept_join_request(request_id: int, admin: dict = Depends(get_admin_user)):
             "select id, name, email, role from users where id = %s",
             (request["user_id"],),
         ).fetchone()
+        record_update(
+            connection,
+            actor=admin,
+            hospital_id=admin["hospital_id"],
+            section="join_requests",
+            action="accept",
+            subject_label=request["user_name"],
+            summary=f"Accepted join request for {request['user_name']}",
+            changed_fields=["Status"],
+        )
 
     return MemberResponse(
         id=str(member["id"]),
@@ -82,13 +95,23 @@ def accept_join_request(request_id: int, admin: dict = Depends(get_admin_user)):
 @router.post("/join-requests/{request_id}/reject")
 def reject_join_request(request_id: int, admin: dict = Depends(get_admin_user)):
     with get_connection() as connection:
-        _get_pending_request(connection, request_id, admin["hospital_id"])
+        request = _get_pending_request(connection, request_id, admin["hospital_id"])
         connection.execute(
             """
             update join_requests set status = 'rejected', resolved_at = now()
             where id = %s
             """,
             (request_id,),
+        )
+        record_update(
+            connection,
+            actor=admin,
+            hospital_id=admin["hospital_id"],
+            section="join_requests",
+            action="reject",
+            subject_label=request["user_name"],
+            summary=f"Rejected join request for {request['user_name']}",
+            changed_fields=["Status"],
         )
     return {"status": "ok"}
 
@@ -104,11 +127,25 @@ def update_member(
 
     with get_connection() as connection:
         member = connection.execute(
-            "select id from users where id = %s and hospital_id = %s",
+            "select id, name, email, role from users where id = %s and hospital_id = %s",
             (member_id, admin["hospital_id"]),
         ).fetchone()
         if member is None:
             raise HTTPException(status_code=404, detail="Member not found")
+
+        changed = diff_fields(
+            {
+                "name": member["name"],
+                "email": member["email"],
+                "role": member["role"],
+            },
+            {
+                "name": payload.name,
+                "email": str(payload.email).lower(),
+                "role": payload.role,
+            },
+            {"name": "Name", "email": "Email address", "role": "Role"},
+        )
 
         try:
             updated = connection.execute(
@@ -121,6 +158,17 @@ def update_member(
             ).fetchone()
         except UniqueViolation:
             raise HTTPException(status_code=409, detail="An account with this email already exists")
+
+        record_update(
+            connection,
+            actor=admin,
+            hospital_id=admin["hospital_id"],
+            section="members",
+            action="update",
+            subject_label=member["name"],
+            summary=f"Updated member {member['name']}",
+            changed_fields=changed,
+        )
 
     return MemberResponse(
         id=str(updated["id"]),
@@ -137,7 +185,7 @@ def remove_member(member_id: int, admin: dict = Depends(get_admin_user)):
 
     with get_connection() as connection:
         member = connection.execute(
-            "select id from users where id = %s and hospital_id = %s",
+            "select id, name from users where id = %s and hospital_id = %s",
             (member_id, admin["hospital_id"]),
         ).fetchone()
         if member is None:
@@ -146,4 +194,14 @@ def remove_member(member_id: int, admin: dict = Depends(get_admin_user)):
         connection.execute(
             "update users set hospital_id = null, role = 'staff' where id = %s",
             (member_id,),
+        )
+        record_update(
+            connection,
+            actor=admin,
+            hospital_id=admin["hospital_id"],
+            section="members",
+            action="remove",
+            subject_label=member["name"],
+            summary=f"Removed member {member['name']}",
+            changed_fields=["Membership"],
         )

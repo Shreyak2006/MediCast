@@ -24,7 +24,7 @@ function LandingPage() {
       <div className="mx-auto w-full max-w-6xl">
         <header className="flex items-center justify-between border-b border-line pb-5">
           <Link to="/" className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-sm bg-accent font-mono text-sm font-semibold text-white">
+            <span className="flex h-10 w-10 items-center justify-center rounded-sm bg-accent font-mono text-sm font-semibold text-canvas">
               MC
             </span>
             <span className="text-lg font-semibold tracking-tight text-ink">MediCast</span>
@@ -63,13 +63,13 @@ function LandingPage() {
             <div className="mt-9 flex flex-wrap gap-3">
               <Link
                 to="/signup"
-                className="inline-flex items-center justify-center rounded-md bg-accent px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-accent-dark motion-reduce:transition-none"
+                className="inline-flex items-center justify-center rounded-md bg-accent px-5 py-3 text-sm font-medium text-canvas transition-colors hover:bg-accent-dark motion-reduce:transition-none"
               >
                 Get started
               </Link>
               <Link
                 to="/login"
-                className="inline-flex items-center justify-center rounded-md border border-line bg-white px-5 py-3 text-sm font-medium text-ink transition-colors hover:border-accent motion-reduce:transition-none"
+                className="inline-flex items-center justify-center rounded-md border border-line bg-surface px-5 py-3 text-sm font-medium text-ink transition-colors hover:border-accent motion-reduce:transition-none"
               >
                 Sign in
               </Link>
@@ -79,7 +79,7 @@ function LandingPage() {
             </p>
           </div>
 
-          <div className="rounded-lg border border-line bg-white shadow-panel">
+          <div className="rounded-lg border border-line bg-surface shadow-panel">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-6 py-5">
               <div>
                 <p className="font-mono text-xs uppercase tracking-[0.16em] text-accent">

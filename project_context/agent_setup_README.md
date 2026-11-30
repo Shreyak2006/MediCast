@@ -85,7 +85,7 @@ The backend reads environment variables first, then root `.env.local`.
 cp .env.example .env.local
 ```
 
-2. Ask the user to paste the pooled connection string into `.env.local` as `DATABASE_URL=postgresql://neondb_owner:npg_QwC0Rc2lSFei@ep-icy-hat-bi85z26t-pooler.c-5.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require`. Do not ask them to paste it into chat unless they explicitly choose to.
+2. Ask the user to paste the pooled connection string into `.env.local` as `DATABASE_URL=<pooled-neon-connection-string>`. Do not ask them to paste it into chat unless they explicitly choose to.
 3. If the user does provide the string, write it to `.env.local` but never echo it.
 
 Expected file shape:

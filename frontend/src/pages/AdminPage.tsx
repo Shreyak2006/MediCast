@@ -7,11 +7,13 @@ import {
   Notice,
   PageHeader,
   Panel,
+  SearchInput,
   Select,
   StatusBadge,
 } from '../components/ui'
 import type { AuthMember, PendingRequest } from '../context/auth'
 import { useAuth } from '../context/useAuth'
+import { filterBySearch } from '../lib/search'
 
 type Draft = { name: string; email: string; role: 'admin' | 'member' }
 
@@ -103,6 +105,8 @@ function AdminPage() {
   const { organization, user, members, refresh, updateMember, removeMember } = useAuth()
 
   const [pendingRequests, setPendingRequests] = useState<PendingRequest[]>([])
+  const [requestQuery, setRequestQuery] = useState('')
+  const [memberQuery, setMemberQuery] = useState('')
   const [isRequestsOpen, setIsRequestsOpen] = useState(false)
   const [busyRequestIds, setBusyRequestIds] = useState<string[]>([])
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -239,6 +243,16 @@ function AdminPage() {
 
   const requestCount = pendingRequests.length
   const requestLabel = requestCount === 1 ? '1 join request' : `${requestCount} join requests`
+  const visibleRequests = filterBySearch(
+    pendingRequests,
+    requestQuery,
+    (request) => [request.name, request.email],
+  )
+  const visibleMembers = filterBySearch(members, memberQuery, (member) => [
+    member.name,
+    member.email,
+    member.role,
+  ])
 
   return (
     <section className="space-y-6">
@@ -247,27 +261,36 @@ function AdminPage() {
         title="Members"
         description={`People with access to ${organization?.name ?? 'your organization'}.`}
         actions={
-          <div className="relative">
-            <IconButton
-              label={requestCount > 0 ? `${requestLabel} pending` : requestLabel}
-              onClick={() => {
-                setError('')
-                setSuccess('')
-                setIsRequestsOpen((current) => !current)
-              }}
-              aria-expanded={isRequestsOpen}
-              aria-controls="join-requests-panel"
-            >
-              <UserPlusIcon />
-            </IconButton>
-            {requestCount > 0 && (
-              <span
-                aria-hidden="true"
-                className="tabular-data absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-white ring-2 ring-paper"
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <SearchInput
+              id="member-search"
+              label="Search members"
+              placeholder="Search members…"
+              value={memberQuery}
+              onChange={setMemberQuery}
+            />
+            <div className="relative">
+              <IconButton
+                label={requestCount > 0 ? `${requestLabel} pending` : requestLabel}
+                onClick={() => {
+                  setError('')
+                  setSuccess('')
+                  setIsRequestsOpen((current) => !current)
+                }}
+                aria-expanded={isRequestsOpen}
+                aria-controls="join-requests-panel"
               >
-                {requestCount}
-              </span>
-            )}
+                <UserPlusIcon />
+              </IconButton>
+              {requestCount > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="tabular-data absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-canvas ring-2 ring-paper"
+                >
+                  {requestCount}
+                </span>
+              )}
+            </div>
           </div>
         }
       />
@@ -293,17 +316,30 @@ function AdminPage() {
               title="Join requests"
               description="People who asked to join using your organization code."
               actions={
-                <IconButton
-                  label="Close join requests"
-                  onClick={() => setIsRequestsOpen(false)}
-                  autoFocus
-                >
-                  <CloseIcon />
-                </IconButton>
+                <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                  <SearchInput
+                    id="request-search"
+                    label="Search join requests"
+                    placeholder="Search requests…"
+                    value={requestQuery}
+                    onChange={setRequestQuery}
+                  />
+                  <IconButton
+                    label="Close join requests"
+                    onClick={() => setIsRequestsOpen(false)}
+                    autoFocus
+                  >
+                    <CloseIcon />
+                  </IconButton>
+                </div>
               }
             >
               {requestCount === 0 ? (
                 <p className="text-sm text-muted">No requests to join right now.</p>
+              ) : visibleRequests.length === 0 ? (
+                <p className="rounded-md border border-dashed border-line bg-paper px-4 py-6 text-center text-sm text-muted">
+                  No requests match “{requestQuery.trim()}”.
+                </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="data-table">
@@ -318,7 +354,7 @@ function AdminPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {pendingRequests.map((request) => {
+                      {visibleRequests.map((request) => {
                         const isBusy = busyRequestIds.includes(request.id)
 
                         return (
@@ -357,10 +393,14 @@ function AdminPage() {
 
       <Panel
         title="Member list"
-        description="Use the icons to edit names, email addresses, and roles."
+        description={`Use the icons to edit names, email addresses, and roles. Showing ${visibleMembers.length} of ${members.length}.`}
       >
         {members.length === 0 ? (
           <p className="text-sm text-muted">No members in this organization.</p>
+        ) : visibleMembers.length === 0 ? (
+          <p className="rounded-md border border-dashed border-line bg-paper px-4 py-6 text-center text-sm text-muted">
+            No members match “{memberQuery.trim()}”.
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="data-table">
@@ -375,7 +415,7 @@ function AdminPage() {
                 </tr>
               </thead>
               <tbody>
-                {members.map((member) => {
+                {visibleMembers.map((member) => {
                   const isSelf = isCurrentUser(member)
                   const isEditing = editingId === member.id
 

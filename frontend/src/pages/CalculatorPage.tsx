@@ -25,7 +25,7 @@ function StatusPill({ status }: { status: string }) {
       className={`rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset ${
         positive
           ? 'bg-accent-soft text-accent ring-accent/20'
-          : 'bg-amber-50 text-signal-low ring-signal-low/30'
+          : 'bg-warn-bg text-signal-low ring-signal-low/30'
       }`}
     >
       {status}
@@ -180,7 +180,7 @@ function CalculatorPage() {
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="rounded-lg border border-line bg-white p-6 shadow-panel"
+          className="rounded-lg border border-line bg-surface p-6 shadow-panel"
         >
           <div>
             <label htmlFor="calculator-medicine" className="block text-sm font-medium text-ink">
@@ -194,7 +194,7 @@ function CalculatorPage() {
                 clearResult()
               }}
               disabled={formDisabled}
-              className="mt-1.5 w-full rounded-md border border-line bg-white px-3.5 py-2.5 text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:bg-paper disabled:text-muted"
+              className="mt-1.5 w-full rounded-md border border-line bg-surface px-3.5 py-2.5 text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:bg-paper disabled:text-muted"
             >
               {isLoadingMedicines && <option value="">Loading medicines…</option>}
               {!isLoadingMedicines && !hasMedicines && <option value="">No medicines yet</option>}
@@ -206,7 +206,7 @@ function CalculatorPage() {
             </select>
 
             {medicinesError && (
-              <p role="alert" className="mt-2 text-sm text-red-600">
+              <p role="alert" className="mt-2 text-sm text-danger-ink">
                 {medicinesError}
               </p>
             )}
@@ -238,10 +238,10 @@ function CalculatorPage() {
               disabled={formDisabled}
               aria-invalid={Boolean(errors.currentStock)}
               aria-describedby={errors.currentStock ? 'current-stock-error' : undefined}
-              className="tabular-data mt-1.5 w-full rounded-md border border-line bg-white px-3.5 py-2.5 text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:bg-paper disabled:text-muted"
+              className="tabular-data mt-1.5 w-full rounded-md border border-line bg-surface px-3.5 py-2.5 text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:bg-paper disabled:text-muted"
             />
             {errors.currentStock && (
-              <p id="current-stock-error" role="alert" className="mt-2 text-sm text-red-600">
+              <p id="current-stock-error" role="alert" className="mt-2 text-sm text-danger-ink">
                 {errors.currentStock}
               </p>
             )}
@@ -267,10 +267,10 @@ function CalculatorPage() {
               disabled={formDisabled}
               aria-invalid={Boolean(errors.yearlySales)}
               aria-describedby={errors.yearlySales ? 'yearly-sales-error' : undefined}
-              className="tabular-data mt-1.5 w-full rounded-md border border-line bg-white px-3.5 py-2.5 text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:bg-paper disabled:text-muted"
+              className="tabular-data mt-1.5 w-full rounded-md border border-line bg-surface px-3.5 py-2.5 text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:bg-paper disabled:text-muted"
             />
             {errors.yearlySales && (
-              <p id="yearly-sales-error" role="alert" className="mt-2 text-sm text-red-600">
+              <p id="yearly-sales-error" role="alert" className="mt-2 text-sm text-danger-ink">
                 {errors.yearlySales}
               </p>
             )}
@@ -295,10 +295,10 @@ function CalculatorPage() {
               disabled={formDisabled}
               aria-invalid={Boolean(errors.days)}
               aria-describedby={errors.days ? 'days-error' : undefined}
-              className="tabular-data mt-1.5 w-full rounded-md border border-line bg-white px-3.5 py-2.5 text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:bg-paper disabled:text-muted"
+              className="tabular-data mt-1.5 w-full rounded-md border border-line bg-surface px-3.5 py-2.5 text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:bg-paper disabled:text-muted"
             />
             {errors.days && (
-              <p id="days-error" role="alert" className="mt-2 text-sm text-red-600">
+              <p id="days-error" role="alert" className="mt-2 text-sm text-danger-ink">
                 {errors.days}
               </p>
             )}
@@ -307,7 +307,7 @@ function CalculatorPage() {
           <button
             type="submit"
             disabled={isSubmitting || formDisabled}
-            className="mt-6 w-full rounded-md bg-accent px-4 py-2.5 font-medium text-white transition-colors hover:bg-accent-dark focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
+            className="mt-6 w-full rounded-md bg-accent px-4 py-2.5 font-medium text-canvas transition-colors hover:bg-accent-dark focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
           >
             {isSubmitting ? 'Calculating…' : 'Calculate'}
           </button>
@@ -317,7 +317,7 @@ function CalculatorPage() {
               role={status.type === 'error' ? 'alert' : 'status'}
               className={`mt-4 rounded-md px-3.5 py-2.5 text-sm ${
                 status.type === 'error'
-                  ? 'bg-red-50 text-red-700 ring-1 ring-red-200'
+                  ? 'bg-danger-bg text-danger-ink ring-1 ring-danger-line'
                   : 'bg-accent-soft text-accent ring-1 ring-accent/20'
               }`}
             >
@@ -326,7 +326,7 @@ function CalculatorPage() {
           )}
         </form>
 
-        <div className="rounded-lg border border-line bg-white p-6 shadow-panel">
+        <div className="rounded-lg border border-line bg-surface p-6 shadow-panel">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">

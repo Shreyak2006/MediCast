@@ -1,6 +1,6 @@
 # Plan — profile update history, Settings page, and dark mode
 
-Status: implementation plan; not yet applied to application code.
+Status: implemented. Migration `004_update_logs.sql` has been applied to the active application database.
 
 This supersedes the earlier note that removed the frontend `changePassword` plumbing. Password editing is now part of a new **Settings** page, so that plumbing is retained and moved.
 

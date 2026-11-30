@@ -39,7 +39,7 @@ type PanelProps = {
 
 export function Panel({ title, description, actions, children }: PanelProps) {
   return (
-    <section className="rounded-md border border-line bg-white shadow-panel">
+    <section className="rounded-md border border-line bg-surface shadow-panel">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
         <div>
           <h2 className="text-base font-semibold text-ink">{title}</h2>
@@ -69,7 +69,7 @@ export function Field({ label, htmlFor, hint, error, errorId, children }: FieldP
       </label>
       {children}
       {error ? (
-        <p id={errorId} className="mt-1.5 text-xs text-red-700" role="alert">
+        <p id={errorId} className="mt-1.5 text-xs text-danger-ink" role="alert">
           {error}
         </p>
       ) : hint ? (
@@ -114,11 +114,11 @@ export function StatusBadge({
 }) {
   const toneClass =
     tone === 'positive'
-      ? 'bg-emerald-50 text-emerald-800 ring-emerald-200'
+      ? 'bg-success-bg text-success-ink ring-success-line'
       : tone === 'warning'
-        ? 'bg-amber-50 text-signal-low ring-signal-low/30'
+        ? 'bg-warn-bg text-signal-low ring-signal-low/30'
         : tone === 'danger'
-          ? 'bg-red-50 text-red-700 ring-red-200'
+          ? 'bg-danger-bg text-danger-ink ring-danger-line'
           : 'bg-paper text-ink ring-line'
 
   return (
@@ -168,6 +168,121 @@ export function MinusIcon({ className = 'h-4 w-4' }: { className?: string }) {
   )
 }
 
+export function PencilIcon({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      className={className}
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="m13.2 3.8 3 3M4 16l.9-3.6L13.9 4a1.4 1.4 0 0 1 2 0l.1.1a1.4 1.4 0 0 1 0 2L7 14.5 3.4 15.5 4 16Z"
+      />
+    </svg>
+  )
+}
+
+export function CloseIcon({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      className={className}
+      aria-hidden="true"
+    >
+      <path strokeLinecap="round" d="m5 5 10 10M15 5 5 15" />
+    </svg>
+  )
+}
+
+export function RefreshIcon({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      className={className}
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M16.3 8A6.5 6.5 0 0 0 5 5.8L3.5 7.3M3.7 12A6.5 6.5 0 0 0 15 14.2l1.5-1.5"
+      />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M3.5 4v3.3h3.3M16.5 16v-3.3h-3.3" />
+    </svg>
+  )
+}
+
+export function SearchIcon({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      className={className}
+      aria-hidden="true"
+    >
+      <circle cx="9" cy="9" r="5.25" />
+      <path strokeLinecap="round" d="m13 13 3.5 3.5" />
+    </svg>
+  )
+}
+
+type SearchInputProps = {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  placeholder?: string
+  id?: string
+  className?: string
+}
+
+export function SearchInput({
+  label,
+  value,
+  onChange,
+  placeholder = 'Search…',
+  id,
+  className = '',
+}: SearchInputProps) {
+  return (
+    <div className={`relative w-full sm:max-w-xs ${className}`}>
+      <label htmlFor={id} className="sr-only">
+        {label}
+      </label>
+      <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+      <input
+        id={id}
+        type="search"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        className="input-control pl-9 pr-9"
+      />
+      {value && (
+        <button
+          type="button"
+          aria-label={`Clear ${label.toLowerCase()}`}
+          onClick={() => onChange('')}
+          className="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-muted transition-colors hover:bg-paper hover:text-ink focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none"
+        >
+          <CloseIcon className="h-3.5 w-3.5" />
+        </button>
+      )}
+    </div>
+  )
+}
+
 type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   label: string
   children: ReactNode
@@ -183,7 +298,7 @@ export function IconButton({
 }: IconButtonProps) {
   const toneClass =
     tone === 'danger'
-      ? 'text-red-700 hover:border-red-200 hover:bg-red-50 hover:text-red-700'
+      ? 'text-danger-ink hover:border-danger-line hover:bg-danger-bg hover:text-danger-ink'
       : 'text-muted hover:border-accent hover:text-accent'
 
   return (
@@ -191,7 +306,7 @@ export function IconButton({
       type="button"
       aria-label={label}
       title={label}
-      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line bg-white transition-colors focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none ${toneClass} ${className}`}
+      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line bg-surface transition-colors focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none ${toneClass} ${className}`}
       {...props}
     >
       {children}

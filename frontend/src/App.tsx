@@ -10,6 +10,7 @@ import LoginPage from './pages/LoginPage'
 import OrganizationInfoPage from './pages/OrganizationInfoPage'
 import OrganizationPage from './pages/OrganizationPage'
 import ProfilePage from './pages/ProfilePage'
+import SettingsPage from './pages/SettingsPage'
 import SignupPage from './pages/SignupPage'
 
 function RequireAuth() {
@@ -68,6 +69,7 @@ function App() {
         <Route element={<RequireAuth />}>
           <Route element={<AuthLayout />}>
             <Route path="organization" element={<OrganizationPage />} />
+            <Route path="settings" element={<SettingsPage />} />
 
             <Route element={<RequireOrganization />}>
               <Route path="dashboard" element={<DashboardPage />} />

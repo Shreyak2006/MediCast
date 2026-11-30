@@ -86,7 +86,7 @@ function SignupPage() {
 
         <div>
           <Link to="/" className="inline-flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-sm bg-accent font-mono text-xs font-semibold text-white">
+            <span className="flex h-9 w-9 items-center justify-center rounded-sm bg-accent font-mono text-xs font-semibold text-canvas">
               MC
             </span>
             <span className="font-semibold tracking-tight text-ink">MediCast</span>
@@ -105,7 +105,7 @@ function SignupPage() {
           <form
             onSubmit={handleSubmit}
             noValidate
-            className="mt-7 rounded-lg border border-line bg-white p-6 shadow-panel sm:p-7"
+            className="mt-7 rounded-lg border border-line bg-surface p-6 shadow-panel sm:p-7"
           >
             <Field
               label="Full name"

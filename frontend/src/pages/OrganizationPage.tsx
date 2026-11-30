@@ -174,7 +174,7 @@ function OrganizationPage() {
     <section className="mx-auto max-w-4xl">
       <div>
         {joinRequestSent ? (
-          <div className="max-w-md rounded-lg border border-line bg-white p-6 shadow-panel sm:p-7">
+          <div className="max-w-md rounded-lg border border-line bg-surface p-6 shadow-panel sm:p-7">
             <div className="flex h-11 w-11 items-center justify-center rounded-md bg-accent-soft text-accent">
               <svg
                 viewBox="0 0 20 20"
@@ -206,13 +206,13 @@ function OrganizationPage() {
             <button
               type="button"
               onClick={handleCheckStatus}
-              className="mt-6 w-full rounded-md bg-accent px-4 py-2.5 font-medium text-white transition-colors hover:bg-accent-dark focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none"
+              className="mt-6 w-full rounded-md bg-accent px-4 py-2.5 font-medium text-canvas transition-colors hover:bg-accent-dark focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none"
             >
               Check approval status
             </button>
           </div>
         ) : createdCode ? (
-          <div className="max-w-md rounded-lg border border-line bg-white p-6 shadow-panel sm:p-7">
+          <div className="max-w-md rounded-lg border border-line bg-surface p-6 shadow-panel sm:p-7">
             <div className="flex h-11 w-11 items-center justify-center rounded-md bg-accent-soft text-accent">
               <svg
                 viewBox="0 0 20 20"
@@ -244,7 +244,7 @@ function OrganizationPage() {
             <button
               type="button"
               onClick={() => navigate('/dashboard')}
-              className="mt-6 w-full rounded-md bg-accent px-4 py-2.5 font-medium text-white transition-colors hover:bg-accent-dark focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none"
+              className="mt-6 w-full rounded-md bg-accent px-4 py-2.5 font-medium text-canvas transition-colors hover:bg-accent-dark focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none"
             >
               Continue to Dashboard
             </button>
@@ -266,7 +266,7 @@ function OrganizationPage() {
                 <button
                   type="button"
                   onClick={() => chooseMode('create')}
-                  className="group rounded-lg border border-line bg-white p-6 text-left shadow-panel transition-all hover:-translate-y-0.5 hover:border-line hover:bg-white focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                  className="group rounded-lg border border-line bg-surface p-6 text-left shadow-panel transition-all hover:-translate-y-0.5 hover:border-line hover:bg-surface focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none motion-reduce:hover:translate-y-0"
                 >
                   <div className="flex h-11 w-11 items-center justify-center rounded-md bg-accent-soft text-accent">
                     <svg
@@ -292,7 +292,7 @@ function OrganizationPage() {
                 <button
                   type="button"
                   onClick={() => chooseMode('join')}
-                  className="group rounded-lg border border-line bg-white p-6 text-left shadow-panel transition-all hover:-translate-y-0.5 hover:border-line hover:bg-white focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                  className="group rounded-lg border border-line bg-surface p-6 text-left shadow-panel transition-all hover:-translate-y-0.5 hover:border-line hover:bg-surface focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none motion-reduce:hover:translate-y-0"
                 >
                   <div className="flex h-11 w-11 items-center justify-center rounded-md bg-paper text-ink">
                     <svg
@@ -325,7 +325,7 @@ function OrganizationPage() {
               <form
                 onSubmit={mode === 'create' ? handleCreate : handleJoin}
                 noValidate
-                className="mt-6 max-w-xl rounded-lg border border-line bg-white p-6 shadow-panel sm:p-7"
+                className="mt-6 max-w-xl rounded-lg border border-line bg-surface p-6 shadow-panel sm:p-7"
               >
                 <div className="flex items-center justify-between gap-4">
                   <div>
@@ -366,10 +366,10 @@ function OrganizationPage() {
                     placeholder={mode === 'create' ? 'e.g. City Care Hospital' : 'e.g. ORG-123456'}
                     aria-invalid={Boolean(error)}
                     aria-describedby={error ? 'organization-error' : undefined}
-                    className="mt-1.5 w-full rounded-md border border-line bg-white px-3.5 py-2.5 text-ink placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none"
+                    className="mt-1.5 w-full rounded-md border border-line bg-surface px-3.5 py-2.5 text-ink placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none"
                   />
                   {error && (
-                    <p id="organization-error" role="alert" className="mt-2 text-sm text-red-600">
+                    <p id="organization-error" role="alert" className="mt-2 text-sm text-danger-ink">
                       {error}
                     </p>
                   )}
@@ -389,7 +389,7 @@ function OrganizationPage() {
                           id="organization-state"
                           value={organizationState}
                           onChange={(event) => handleStateChange(event.target.value)}
-                          className="mt-1.5 w-full rounded-md border border-line bg-white px-3.5 py-2.5 text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none"
+                          className="mt-1.5 w-full rounded-md border border-line bg-surface px-3.5 py-2.5 text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none"
                         >
                           <option value="">Select state</option>
                           {Object.keys(DISTRICTS).map((state) => (
@@ -399,7 +399,7 @@ function OrganizationPage() {
                           ))}
                         </select>
                         {detailsErrors.state && (
-                          <p role="alert" className="mt-2 text-sm text-red-600">
+                          <p role="alert" className="mt-2 text-sm text-danger-ink">
                             {detailsErrors.state}
                           </p>
                         )}
@@ -420,7 +420,7 @@ function OrganizationPage() {
                             setDistrict(event.target.value)
                             setDetailsErrors((current) => ({ ...current, district: undefined }))
                           }}
-                          className="mt-1.5 w-full rounded-md border border-line bg-white px-3.5 py-2.5 text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:bg-paper disabled:text-muted"
+                          className="mt-1.5 w-full rounded-md border border-line bg-surface px-3.5 py-2.5 text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:bg-paper disabled:text-muted"
                         >
                           <option value="">Select district</option>
                           {districts.map((item) => (
@@ -430,7 +430,7 @@ function OrganizationPage() {
                           ))}
                         </select>
                         {detailsErrors.district && (
-                          <p role="alert" className="mt-2 text-sm text-red-600">
+                          <p role="alert" className="mt-2 text-sm text-danger-ink">
                             {detailsErrors.district}
                           </p>
                         )}
@@ -455,10 +455,10 @@ function OrganizationPage() {
                             setPincode(event.target.value.replace(/\D/g, ''))
                             setDetailsErrors((current) => ({ ...current, pincode: undefined }))
                           }}
-                          className="mt-1.5 w-full rounded-md border border-line bg-white px-3.5 py-2.5 text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none"
+                          className="mt-1.5 w-full rounded-md border border-line bg-surface px-3.5 py-2.5 text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none"
                         />
                         {detailsErrors.pincode && (
-                          <p role="alert" className="mt-2 text-sm text-red-600">
+                          <p role="alert" className="mt-2 text-sm text-danger-ink">
                             {detailsErrors.pincode}
                           </p>
                         )}
@@ -481,7 +481,7 @@ function OrganizationPage() {
                               hospital_type: undefined,
                             }))
                           }}
-                          className="mt-1.5 w-full rounded-md border border-line bg-white px-3.5 py-2.5 text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none"
+                          className="mt-1.5 w-full rounded-md border border-line bg-surface px-3.5 py-2.5 text-ink focus:border-accent focus:ring-2 focus:ring-accent/20 focus:outline-none"
                         >
                           <option value="">Select type</option>
                           <option value="government">Government</option>
@@ -489,7 +489,7 @@ function OrganizationPage() {
                           <option value="clinic">Clinic</option>
                         </select>
                         {detailsErrors.hospital_type && (
-                          <p role="alert" className="mt-2 text-sm text-red-600">
+                          <p role="alert" className="mt-2 text-sm text-danger-ink">
                             {detailsErrors.hospital_type}
                           </p>
                         )}
@@ -500,7 +500,7 @@ function OrganizationPage() {
 
                 <button
                   type="submit"
-                  className="mt-6 w-full rounded-md bg-accent px-4 py-2.5 font-medium text-white transition-colors hover:bg-accent-dark focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none"
+                  className="mt-6 w-full rounded-md bg-accent px-4 py-2.5 font-medium text-canvas transition-colors hover:bg-accent-dark focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none"
                 >
                   {mode === 'create' ? 'Create organization' : 'Request to join'}
                 </button>

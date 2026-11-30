@@ -13,6 +13,7 @@ from ..schemas import (
     UserUpdate,
 )
 from ..security import generate_token, hash_password, verify_password
+from ..update_logs import diff_fields, record_update
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -94,6 +95,15 @@ def read_me(user: dict = Depends(get_current_user)):
 @router.put("/me", response_model=AuthState)
 def update_me(payload: UserUpdate, user: dict = Depends(get_current_user)):
     with get_connection() as connection:
+        current = connection.execute(
+            "select name, email from users where id = %s", (user["id"],)
+        ).fetchone()
+        changed = diff_fields(
+            {"name": current["name"], "email": current["email"]},
+            {"name": payload.name, "email": str(payload.email).lower()},
+            {"name": "Name", "email": "Email address"},
+        )
+
         try:
             connection.execute(
                 "update users set name = %s, email = %s where id = %s",
@@ -103,6 +113,17 @@ def update_me(payload: UserUpdate, user: dict = Depends(get_current_user)):
             raise HTTPException(
                 status_code=409, detail="An account with this email already exists"
             )
+
+        record_update(
+            connection,
+            actor=user,
+            hospital_id=user["hospital_id"],
+            section="profile",
+            action="update",
+            subject_label=user["name"],
+            summary="Updated profile details",
+            changed_fields=changed,
+        )
         return build_auth_state(connection, user["id"])
 
 
@@ -120,5 +141,15 @@ def change_password(
         connection.execute(
             "update users set password_hash = %s where id = %s",
             (hash_password(payload.new_password), user["id"]),
+        )
+        record_update(
+            connection,
+            actor=user,
+            hospital_id=user["hospital_id"],
+            section="security",
+            action="update",
+            subject_label=user["name"],
+            summary="Updated password",
+            changed_fields=["Password"],
         )
     return {"status": "ok"}

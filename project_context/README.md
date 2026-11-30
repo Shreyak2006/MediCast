@@ -12,7 +12,7 @@ MediCast/
 └── project_context/    # This documentation
 ```
 
-The approved implementation plan for Profile update history logs, the new Settings page, and dark mode lives in [`PLAN_update_history_settings_theme.md`](PLAN_update_history_settings_theme.md).
+The implementation record for Profile update history logs, the new Settings page, and dark mode lives in [`PLAN_update_history_settings_theme.md`](PLAN_update_history_settings_theme.md).
 
 The important boundary is:
 
@@ -194,7 +194,7 @@ Only complete state-months are used for the backend's automatic rainfall lookup.
 
 ## 3. Backend
 
-The backend is a FastAPI application under `backend/src/app/`. It has two storage paths: the calculation/inventory features use JSON files and an in-memory dict (sections 3.2–3.7), while authentication, organizations, and join requests use the PostgreSQL `Medicast` database (sections 3.8–3.9). Hand-run SQL migrations live under `backend/src/app/migrations/`.
+The backend is a FastAPI application under `backend/src/app/`. It has two storage paths: the calculation/inventory features use JSON files and an in-memory dict (sections 3.2–3.7), while authentication, organizations, join requests, and update history use the PostgreSQL `Medicast` database (sections 3.8–3.9). Hand-run SQL migrations live under `backend/src/app/migrations/`.
 
 ### 3.1 Structure
 
@@ -208,22 +208,26 @@ backend/src/app/
 ├── auth_state.py              # Builds the shared user/org/role/members response
 ├── schemas.py                 # Pydantic request/response models
 ├── store.py                   # In-memory inventory (unchanged)
+├── update_logs.py             # Update-log diff and insert helpers
 ├── data/
 │   ├── dengue_model.json      # Copy of the trained model
 │   └── rain_latest.json       # Copy of the latest rainfall table
 ├── migrations/
 │   ├── 001_init.sql / .down.sql
 │   ├── 002_hospital_details.sql / .down.sql
-│   └── 003_auth_join_requests.sql / .down.sql
+│   ├── 003_auth_join_requests.sql / .down.sql
+│   └── 004_update_logs.sql / .down.sql
 ├── routers/
 │   ├── inventory.py           # Inventory endpoints (add, remove, list)
-│   ├── calculate.py           # /api/calculate endpoint (unchanged)
-│   ├── auth.py                # Signup, login, logout, /me
-│   ├── organizations.py       # Create, join, read, leave
-│   └── admin.py               # Join requests and member management
+│   ├── calculate.py           # /api/calculate endpoint
+│   ├── auth.py                # Signup, login, logout, /me, password change
+│   ├── organizations.py       # Create, join, read, edit, leave
+│   ├── admin.py               # Join requests and member management
+│   └── logs.py                # GET /api/logs/me
 └── services/
     ├── index.py               # Calculation dispatcher
     ├── dengue_data.py         # Dengue model loading and prediction logic
+    ├── cholera.py             # Case-based Cholera forecast and stock target
     └── helpers/
         └── rain.py            # Latest rainfall lookup
 ```
@@ -465,7 +469,7 @@ The inventory resets when the backend restarts. Dengue calculations read `curren
 
 ### 3.8 Database migrations
 
-The project's PostgreSQL database (`Medicast`) already exists and is managed in pgAdmin. `backend/src/app/migrations/` contains plain SQL migrations that are run by hand from pgAdmin's Query Tool. The backend connects to this database with `psycopg` and reads/writes these tables for authentication, organizations, and join requests (plus the `sessions` and `join_requests` tables added by migration `003`).
+The project's PostgreSQL database (`Medicast`) already exists and is managed in pgAdmin. `backend/src/app/migrations/` contains plain SQL migrations that are run by hand from pgAdmin's Query Tool. The backend connects to this database with `psycopg` and reads/writes these tables for authentication, organizations, join requests, and update history (plus the `sessions` and `join_requests` tables added by migration `003` and `update_logs` added by `004`).
 
 ```text
 backend/src/app/migrations/
@@ -474,7 +478,9 @@ backend/src/app/migrations/
 ├── 002_hospital_details.sql         # Adds pincode and hospital_type to hospitals
 ├── 002_hospital_details.down.sql    # Reverses 002_hospital_details.sql
 ├── 003_auth_join_requests.sql       # Nullable hospital_id, sessions, join_requests
-└── 003_auth_join_requests.down.sql  # Reverses 003_auth_join_requests.sql
+├── 003_auth_join_requests.down.sql  # Reverses 003_auth_join_requests.sql
+├── 004_update_logs.sql              # Update history table and indexes
+└── 004_update_logs.down.sql         # Reverses 004_update_logs.sql
 ```
 
 `001_init.sql` creates, in order:
@@ -519,6 +525,8 @@ Details:
 
 `003_auth_join_requests.down.sql` drops the two new tables and their indexes, then restores `NOT NULL` on `users.hospital_id`. That last step fails if any user still has no hospital, so those users must be assigned or removed first.
 
+`004_update_logs.sql` adds an append-only `update_logs` table for profile, organization, member, join-request, and password changes. Each row stores the actor snapshot (`actor_user_id`, `actor_name`), a human-readable `section`, `action`, `subject_label`, `summary`, `changed_fields` JSON, and `changed_field_count`. The table has indexes for actor/history reads, hospital-wide reads, and section filtering. `004_update_logs.down.sql` drops only those indexes and the table. Password values and hashes are never written to this table.
+
 Each file wraps everything in a single transaction (`begin`/`commit`) and uses plain statements without `if not exists`/`if exists`, so running a file twice fails loudly instead of silently skipping.
 
 How to run:
@@ -529,13 +537,14 @@ How to run:
 4. Verify with `select * from diseases;` — it should return the two seeded rows.
 5. Open and execute `002_hospital_details.sql` to add the new hospital columns.
 6. Open and execute `003_auth_join_requests.sql` to add the auth and join-request schema.
-7. To undo, run the `.down.sql` files in reverse order: `003`, then `002`, then `001`.
+7. Open and execute `004_update_logs.sql` to add the update-history table.
+8. To undo, run the `.down.sql` files in reverse order: `004`, then `003`, then `002`, then `001`.
 
-The same files can also be applied from the command line, for example `psql -d Medicast -f backend/src/app/migrations/003_auth_join_requests.sql`. The local `Medicast` database already has migrations 001–003 applied.
+The same files can also be applied from the command line, for example `psql -d Medicast -f backend/src/app/migrations/004_update_logs.sql`. The active application database already has migrations 001–004 applied.
 
 The backend reads the connection string from the `DATABASE_URL` environment variable (or `backend/.env`; see `backend/.env.example`). It defaults to `postgresql://postgres:postgres@localhost:5432/Medicast` for local development. dbmate is not used: these files do not follow dbmate's `<version>_<name>.up.sql` naming and dbmate would add its own `schema_migrations` tracking table. pgAdmin/psql remain the intended workflow.
 
-### 3.9 Authentication, organizations, and join requests
+### 3.9 Authentication, organizations, join requests, and update history
 
 **Configuration and helpers**
 
@@ -566,6 +575,7 @@ The backend reads the connection string from the `DATABASE_URL` environment vari
 | `POST` | `/api/admin/join-requests/{id}/reject` | Admin | Mark the request rejected |
 | `PUT` | `/api/admin/members/{id}` | Admin | Edit a member's name, email, and role (cannot demote self) |
 | `DELETE` | `/api/admin/members/{id}` | Admin | Remove a member (cannot remove self) |
+| `GET` | `/api/logs/me` | Token | Your update history: totals, per-section counts, and latest 50 entries |
 
 **Status codes and rules**
 
@@ -576,6 +586,14 @@ The backend reads the connection string from the `DATABASE_URL` environment vari
 - Admins cannot change their own role to `member`; other members' roles and details can be edited.
 - Password hashes are never returned by the API. The only credential returned is the opaque session token on signup/login, which the frontend sends on every subsequent request.
 
+**Update history rules**
+
+- `PUT /api/auth/me`, `PUT /api/organizations/me`, and `PUT /api/admin/members/{id}` diff their before/after values and write a log row only when a tracked field actually changed. Casing-only email changes and `staff`/`member` role label differences are treated as no-ops.
+- Member removal, leaving an organization, accepting a join request, rejecting a join request, and changing a password each write one row with a numeric count of `1`.
+- Password changes log `section = 'security'`, `action = 'update'`, and `changed_fields = ['Password']`. No password, hash, or token is recorded.
+- Log rows are written inside the same request transaction as the data change, so a failed update cannot leave a misleading history entry.
+- `GET /api/logs/me` is scoped to the current actor and never exposes other users' history.
+
 ---
 
 ## 4. Frontend
@@ -584,7 +602,7 @@ The frontend is a React + Vite + TypeScript application under `frontend/src/`. I
 
 **Connection mode (section 4.8):** the frontend is connected to the backend. Auth, organizations, members, admin actions, inventory (including removals), and calculations all call the FastAPI API; only the session token is kept in `localStorage`. Charts, the India map, cover estimates, and seasonality use labeled frontend-only demo data.
 
-**Visual system:** a "clinical ledger" direction — warm paper background, deep pine ink, a single teal accent, IBM Plex Sans for interface text and IBM Plex Mono for dates, codes, and measurements. Surfaces use hairline rules and small radii instead of glassy cards. Shared primitives (`PageHeader`, `Panel`, `Field`, `Button`, `IconButton`, `Input`, `Select`, `Notice`, `StatusBadge`) live in `components/ui.tsx`; theme tokens live in `tailwind.config.ts` and `index.css`. Data is shown as counts and units rather than percentages; the organization record is display-first with a compact edit icon that reveals the form.
+**Visual system:** a "clinical ledger" direction — warm paper background, deep pine ink, a single teal accent, IBM Plex Sans for interface text and IBM Plex Mono for dates, codes, and measurements. Surfaces use hairline rules and small radii instead of glassy cards. Shared primitives (`PageHeader`, `Panel`, `Field`, `Button`, `IconButton`, `Input`, `Select`, `Notice`, `StatusBadge`, `SearchInput`) live in `components/ui.tsx`; theme tokens live in `tailwind.config.ts` and `index.css`. Data is shown as counts and units rather than percentages. Organization, Profile, Settings, and Inventory are display-first, with compact icons revealing edit forms. A class-based dark palette keeps the same clinical identity rather than inverting it.
 
 ### 4.1 Structure
 
@@ -597,10 +615,12 @@ frontend/src/
 │   ├── auth.ts              # Signup, login, session restore, profile/password edits, logout
 │   ├── organizations.ts     # Create, edit, join request, leave, remove member
 │   ├── admin.ts             # Pending requests, accept/reject, edit member
+│   ├── logs.ts              # GET /api/logs/me
 │   └── inventory.ts         # Inventory + calculation API calls
 ├── lib/
 │   ├── cover.ts             # Days of cover + units needed for a 30-day target
-│   └── format.ts            # Shared number and percent formatting
+│   ├── format.ts            # Shared number and date formatting
+│   └── search.ts            # Accent-insensitive token search helpers
 ├── components/
 │   ├── ui.tsx               # Shared design primitives (headers, panels, fields, buttons)
 │   ├── NavBar.tsx           # Shared nav bar and profile dropdown
@@ -613,6 +633,8 @@ frontend/src/
 ├── context/
 │   ├── auth.ts              # Auth context, user/organization/member types
 │   ├── AuthProvider.tsx     # Server-backed auth state; token in localStorage
+│   ├── ThemeProvider.tsx    # System/light/dark preference and class application
+│   ├── useTheme.ts          # Theme context hook and types
 │   └── useAuth.ts           # Context hook
 ├── data/
 │   ├── districts.ts         # Static state -> districts map (sample data)
@@ -627,10 +649,11 @@ frontend/src/
 │   ├── DashboardPage.tsx    # Stock ledger + demo demand charts (GET /api/inventory)
 │   ├── InventoryPage.tsx    # Stock position, ledger, restock queue, and stock dialog
 │   ├── CalculatorPage.tsx   # Forecast result + demo seasonality chart
-│   ├── ProfilePage.tsx      # Display-first account info with edit icons for details/password
-│   └── AdminPage.tsx        # Member list with icon-only join-request drawer and row actions
+│   ├── ProfilePage.tsx      # Display-first account info, edit icon, and update history
+│   ├── SettingsPage.tsx     # Password form and appearance preference
+│   └── AdminPage.tsx        # Member list, join-request dialog, search, and row actions
 ├── App.tsx                  # Routes, guards, and authenticated layout
-└── main.tsx                 # Entry point and AuthProvider wrapper
+└── main.tsx                 # ThemeProvider + AuthProvider + router entry point
 ```
 
 ### 4.2 API client
@@ -657,6 +680,7 @@ HTTP calls are grouped by feature under `frontend/src/api/`. Every helper calls 
 | `removeMember()` | `DELETE /api/admin/members/{id}` | Remove a member |
 | `fetchPendingRequests()` | `GET /api/admin/join-requests` | Admin pending list |
 | `acceptRequest()` / `rejectRequest()` | `POST /api/admin/join-requests/{id}/accept` / `/reject` | Resolve a request |
+| `getMyUpdateLogs()` | `GET /api/logs/me` | Load the signed-in user's update history |
 
 All calls share `api/http.ts`, which attaches the bearer token and surfaces backend error messages. The backend base URL comes from the `VITE_API_BASE_URL` environment variable and defaults to `http://localhost:8000`.
 
@@ -708,15 +732,16 @@ Routes and access rules:
 | `/dashboard` | Logged in + organization | Stock ledger + demo demand charts |
 | `/inventory` | Logged in + organization | Read-only for members; admin add/remove stock |
 | `/calculator` | Logged in + organization | Forecast result + demo seasonality chart |
-| `/profile` | Logged in + organization | Editable name/email and password change |
+| `/profile` | Logged in + organization | Display-first account details, edit icon for name/email, and update history |
+| `/settings` | Logged in | Password form and System/Light/Dark appearance control; no organization required |
 | `/organization-info` | Logged in + organization | Display-first organization record; admins edit via icon, members can leave |
 | `/admin` | Logged in + organization + admin role | Join requests and member editing/removal |
 
 Guards live in `App.tsx`:
 
 - `RequireAuth` redirects unauthenticated users to `/login`.
-- `AuthLayout` renders the shared NavBar and page container for every authenticated route, including `/organization`.
-- `RequireOrganization` redirects logged-in users without an organization to `/organization` for all organization-dependent pages.
+- `AuthLayout` renders the shared NavBar and page container for every authenticated route, including `/organization` and `/settings`.
+- `RequireOrganization` redirects logged-in users without an organization to `/organization` for all organization-dependent pages. `/settings` deliberately sits outside this guard so password and appearance changes work before joining an organization.
 - `AdminOnly` redirects non-admins from `/admin` to `/dashboard`.
 
 Dashboard, Inventory, and Calculator keep their original endpoints and data logic, but their presentation has been expanded with frontend-only charts, cover estimates, and demo datasets (section 4.7). `AuthLayout` wraps all of them with the shared NavBar and page container.
@@ -760,8 +785,10 @@ Flow details:
 3. Join Organization posts the code to `POST /api/organizations/join`. The server verifies the code and creates a pending `join_requests` row. The "Request sent" screen offers a **Check approval status** action that re-fetches the session; access is granted only after an admin accepts.
 4. The admin page is a member list by default. A user-plus icon in the header opens the pending join requests from `GET /api/admin/join-requests` as a top-anchored dialog over a blurred backdrop; a numeric badge shows the pending count. Accepting updates the user's hospital and role; rejecting marks the request resolved. Members are edited or removed with small row icons using `PUT /api/admin/members/{id}` and `DELETE /api/admin/members/{id}`, with a browser confirm and the current admin's own remove icon disabled.
 5. Logout calls `POST /api/auth/logout` to delete the server-side session, clears the token, and navigates to `/`.
-6. The NavBar shows links to Dashboard, Inventory, and Calculate, highlights the active link, and opens a profile dropdown with Profile, Organization, Admin Panel (admins only), and Logout. The dropdown closes on an outside click or Escape.
-7. `/profile` shows account info first; small edit icons reveal the name/email form (`PUT /api/auth/me`) and the current/new password form (`POST /api/auth/change-password`). `/organization-info` shows the organization record and member list; admins edit every organization field via `PUT /api/organizations/me`. Members see a Leave Organization button that posts to `/api/organizations/me/leave` and redirects to `/organization`; admins do not see this button.
+6. The NavBar shows links to Dashboard, Inventory, Calculate, and Organization when the user has one, highlights the active link, and opens a profile dropdown with Profile, Settings, and Logout. The dropdown closes on an outside click or Escape.
+7. `/profile` shows account details first; a small edit icon reveals the name/email form (`PUT /api/auth/me`). Below it, **Update history** calls `GET /api/logs/me` and shows numeric totals, per-section counts, and a searchable timeline of the user's changes. The timeline refreshes automatically after a successful profile save.
+8. `/settings` holds the password form and the appearance preference. Password editing uses `POST /api/auth/change-password`, validates that the new password is at least 8 characters and matches its confirmation, and records a `security` update without logging the password. Appearance offers System, Light, and Dark native radios; the choice is saved only in `localStorage` as `medicast-theme` and applied to the root element before first paint.
+9. `/organization-info` shows the organization record and member list; admins edit every organization field via `PUT /api/organizations/me`. Members see a Leave Organization button that posts to `/api/organizations/me/leave` and redirects to `/organization`; admins do not see this button.
 
 ### 4.7 Demo analytics and inventory permissions
 
@@ -786,10 +813,12 @@ helpers in `src/api/` call the backend, `AuthProvider` restores the session from
 `App.tsx` apply in both development and production. Start the backend and
 PostgreSQL before using the app.
 
-Only the opaque session token is persisted (`medicast.token`); auth state,
-membership, inventory, and join requests are always read from the server.
-Inventory lives in the backend's in-memory store, so it resets when the backend
-restarts.
+Two values are persisted in `localStorage`: the opaque session token
+(`medicast.token`) and the local theme preference (`medicast-theme`). Auth state,
+membership, inventory, update history, and join requests are always read from
+the server. Theme is the only preference kept purely in the browser; it is never
+sent to the API or written to the update log. Inventory lives in the backend's
+in-memory store, so it resets when the backend restarts.
 
 The remaining demo data is visual only and lives under `frontend/src/data/`:
 
@@ -797,6 +826,18 @@ The remaining demo data is visual only and lives under `frontend/src/data/`:
 | --- | --- | --- |
 | Charts, state baselines, seasonality | `src/data/demoAnalytics.ts` | Static sample data for the Dashboard charts, cover estimates, and Calculator seasonality line. |
 | States → districts sample list | `src/data/districts.ts` | Static form options sent to the backend as text. |
+
+### 4.9 Search and filtering
+
+Search is client-side and uses the shared helpers in `src/lib/search.ts` and the `SearchInput` primitive in `src/components/ui.tsx`. Values are normalized with Unicode decomposition, accent removal, lowercase, and trimming. A query matches when every whitespace-separated token appears in at least one of the item's searchable fields, so `nair admin` finds a member named Priya Nair with the Admin role regardless of column order.
+
+Search is available in:
+
+- **Inventory** — filters both the stock ledger and the restock queue by medicine name; the ledger header shows visible versus total medicines.
+- **Admin** — filters the member list by name, email, and role, and filters the join-request dialog by requester name and email.
+- **Profile → Update history** — filters timeline entries by summary, section, action, subject, actor, and changed-field labels.
+
+All three views show an explicit empty state when a query matches nothing, and `SearchInput` includes a clear button with an accessible label. No backend endpoints or database indexes were added for search; the data sets are small and already loaded by their pages.
 
 ---
 
@@ -886,7 +927,9 @@ AuthProvider stores token, fetches GET /api/auth/me
         |                         POST .../accept or .../reject
         |                                          |
         v                                          v
-ProfilePage / OrganizationInfoPage / AdminPage  (server-backed state)
+ProfilePage / OrganizationInfoPage / AdminPage / SettingsPage  (server-backed state)
+         |
+         +--> GET /api/logs/me ----------------> update_logs (actor history)
 ```
 
 In short:
@@ -896,4 +939,4 @@ In short:
 - The backend performs lightweight lookups and arithmetic, with no data science libraries or runtime access to the raw data.
 - The rainfall lookup fills `rain_prev_departure` automatically when a state is provided and the request does not supply it.
 - The frontend is a thin client: it reads inventory, posts calculation requests, and renders the returned metrics, with no model or rainfall logic of its own.
-- `backend/src/app/migrations/` contains hand-run SQL migrations that prepare the PostgreSQL `Medicast` database (pgAdmin); the backend connects to it for auth, organization, and join-request data, while inventory still lives in the in-memory store.
+- `backend/src/app/migrations/` contains hand-run SQL migrations that prepare the PostgreSQL `Medicast` database (pgAdmin); the backend connects to it for auth, organization, join-request, and update-history data, while inventory still lives in the in-memory store.
