@@ -17,10 +17,16 @@ Rules (approved plan):
   the Dengue service).
 - The generated artifact is validated on load; a malformed artifact fails
   loudly instead of silently degrading the forecast.
+- When ``days`` is supplied, the monthly case baseline is converted to a
+  daily rate and projected across the requested horizon. The monthly
+  ``predicted_cases`` value stays unchanged; ``forecast_cases`` reports the
+  horizon projection used for the stock target.
 """
 
+import calendar
 import json
 import math
+from datetime import date
 from pathlib import Path
 
 MODEL_PATH = Path(__file__).resolve().parent.parent / "data" / "cholera_model.json"
@@ -42,6 +48,11 @@ def _normalize_state(state):
         return None
     state_key = str(state).strip().lower().replace("&", " and ")
     return " ".join(state_key.split())
+
+
+def _days_in_month(month):
+    """Calendar length of the selected baseline month."""
+    return calendar.monthrange(date.today().year, month)[1]
 
 
 def _validate_model(model):
@@ -184,6 +195,7 @@ def calculate_cholera(
     month: int,
     medicine: str = "Cholera medicines",
     current_stock: int | None = None,
+    days: int | None = None,
 ) -> dict:
     state_key = _normalize_state(state)
     info = _STATES.get(state_key) if state_key else None
@@ -262,10 +274,17 @@ def calculate_cholera(
         "coverage_pct": coverage_pct,
         "fallback_reason": reason,
     }
+    if days is not None:
+        result["horizon_days"] = days
 
     units_per_case = UNITS_PER_CASE.get(medicine)
     if predicted is not None and units_per_case is not None:
-        result["target_stock"] = math.ceil(predicted * units_per_case)
+        forecast_cases = predicted
+        if days is not None:
+            forecast_cases = predicted * days / _days_in_month(month)
+            result["forecast_cases"] = forecast_cases
+
+        result["target_stock"] = math.ceil(forecast_cases * units_per_case)
         if current_stock is not None:
             result["shortfall"] = max(0, result["target_stock"] - current_stock)
 

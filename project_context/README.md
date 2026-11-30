@@ -391,14 +391,14 @@ The function returns:
   - `medicine`
   - `current_stock`
   - `yearly_sales`
-  - `days`
+  - `days` (whole number, `15`–`365`; the planning horizon)
   - optional `state`
   - optional `month` (`1`-`12`)
   - optional `rain_prev_departure`
 
 - `CalculationResult`
   - `status`
-  - optional numeric fields returned by the dengue and cholera calculations (`target_stock`, `shortfall`, `predicted_cases`, `observations`, `coverage_pct`)
+  - optional numeric fields returned by the dengue and cholera calculations (`target_stock`, `shortfall`, `predicted_cases`, `forecast_cases`, `horizon_days`, `observations`, `coverage_pct`)
   - optional `baseline_source`, `adjustment_applied`, `capped`, and `fallback_reason`
 
 For the database-backed features, `schemas.py` also defines:
@@ -417,7 +417,7 @@ The route in `routers/calculate.py`:
 2. If `rain_prev_departure` is not supplied and `state` is present, calls `get_rain_prev_departure(state, current_year, month)` to fill it automatically.
 3. Calls the dispatcher in `services/index.py`.
 4. For `medicine == "Dengue medicines"`, the dispatcher calls `calculate_dengue` and returns the dengue result.
-5. For `medicine == "Cholera medicines"`, the dispatcher calls `calculate_cholera` with `medicine` and `current_stock`; it returns case-based `target_stock` and, when `current_stock` is supplied, `shortfall`.
+5. For `medicine == "Cholera medicines"`, the dispatcher calls `calculate_cholera` with `medicine`, `current_stock`, and `days`; it returns the monthly `predicted_cases`, the horizon `forecast_cases`, case-based `target_stock`, and, when `current_stock` is supplied, `shortfall`.
 6. For any other medicine, it returns exactly `{"status": "received"}` as before.
 
 An explicit `rain_prev_departure` from the request always wins over the automatic lookup.
@@ -451,10 +451,21 @@ Example response:
 }
 ```
 
-Cholera does not use `yearly_sales` or `days`. Its `target_stock` is
-`ceil(predicted_cases × UNITS_PER_CASE[medicine])`, and `shortfall` is returned
-only when `current_stock` is supplied. The values in `UNITS_PER_CASE` are
-PLACEHOLDER values pending verification against WHO/hospital treatment guidelines.
+Cholera does not use `yearly_sales`. `predicted_cases` remains the selected
+month's mean reported cases. When `days` is supplied, that monthly baseline is
+converted to a daily rate and projected across the horizon:
+
+```text
+forecast_cases = predicted_cases × days / days_in_selected_month
+target_stock   = ceil(forecast_cases × UNITS_PER_CASE[medicine])
+shortfall      = max(0, target_stock - current_stock)
+```
+
+`horizon_days` and `forecast_cases` are returned alongside the unchanged monthly
+`predicted_cases`. `shortfall` is returned only when `current_stock` is supplied.
+The values in `UNITS_PER_CASE` are PLACEHOLDER values pending verification
+against WHO/hospital treatment guidelines. Direct service calls without `days`
+keep the original monthly target: `ceil(predicted_cases × units_per_case)`.
 
 ### 3.7 Inventory endpoints
 
@@ -695,23 +706,24 @@ The `CalculationResponse` type mirrors the backend's `CalculationResult`. Every 
    - medicine (dropdown)
    - current stock (whole number, 0 or greater)
    - average sold per year (positive whole number)
-   - days of stock to cover (positive whole number, defaults to 30)
-3. Inputs are validated client-side before submitting.
+   - a planning horizon from 15 days to 1 year, chosen with presets for 15 days, 1 month, 3 months, 6 months, and 1 year, or entered as a custom whole number of days (defaults to 30)
+3. Inputs are validated client-side before submitting; horizons outside 15–365 days are rejected.
 4. On submit, it posts `medicine`, `current_stock`, `yearly_sales`, `days`, and the organization's `state` (when set) to `POST /api/calculate`.
 5. The result panel shows:
    - a status badge (teal for `Stock sufficient`, amber otherwise)
-   - target stock as the lead figure
+   - target stock as the lead figure for Dengue and other formula-driven medicines
+   - horizon-projected cases as the lead figure for Cholera, with the monthly baseline shown beside it
    - a `CoverageMeter` comparing current stock with the target, labeling either the shortfall or the surplus
-   - the derivation: daily average, seasonal factor as a multiplier, expected daily use, and cover period
-   - the baseline source as plain text (`state and month pattern`, `month pattern`, `overall pattern`, or `annual average`)
-   - a quiet provenance line for rainfall adjustment and seasonal-factor capping
+   - the derivation: daily average, seasonal factor as a multiplier, expected daily use, and cover period (or monthly baseline, horizon, observations, and coverage score for Cholera)
+   - the baseline source as plain text (`state and month pattern`, `month pattern`, `overall pattern`, or `Cholera state-month mean`)
+   - a quiet provenance line for rainfall adjustment, seasonal-factor capping, and the placeholder units-per-case factor
 6. Changing any input clears the previous result so the coverage bar always uses the submitted figures.
-7. For non-dengue medicines, the backend returns only `{"status": "received"}`; the panel then shows a plain "Request received" message with no calculation details.
+7. For non-dengue medicines other than Cholera, the backend returns only `{"status": "received"}`; the panel then shows a plain "Request received" message with no calculation details.
 8. A `SeasonalityChart` below the result shows a 12-month demo dengue pattern for the organization's state, falling back to the national demo average. It is static frontend data and does not change the calculation request.
 
 ### 4.4 Calculation inputs
 
-The UI sends the organization's state with every calculation. The backend uses the current calendar month when `month` is omitted, looks up the state-month baseline, and fills `rain_prev_departure` automatically from the rainfall artifact when possible. Direct API calls can still override `month` or pass an explicit `rain_prev_departure`. Without an organization state (for example, an account that has not joined one) the baseline falls back to the month-level or overall pattern.
+The UI sends the organization's state and the selected planning horizon with every calculation. The backend uses the current calendar month when `month` is omitted, looks up the state-month baseline, and fills `rain_prev_departure` automatically from the rainfall artifact when possible. Direct API calls can still override `month` or pass an explicit `rain_prev_departure`. Without an organization state (for example, an account that has not joined one) the baseline falls back to the month-level or overall pattern. For Cholera, the monthly case baseline is projected across the submitted `days` value; no rainfall signal is used.
 
 ### 4.5 CORS
 

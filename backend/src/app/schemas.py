@@ -24,7 +24,7 @@ class CalculationRequest(BaseModel):
     medicine: str
     current_stock: int = Field(ge=0)
     yearly_sales: int = Field(gt=0)
-    days: int = Field(gt=0)
+    days: int = Field(ge=15, le=365, description="Planning horizon, 15 days to 1 year")
     state: str | None = None
     month: int | None = Field(default=None, ge=1, le=12)
     rain_prev_departure: float | None = None
@@ -48,6 +48,8 @@ class CalculationResult(BaseModel):
     adjustment_applied: bool | None = None
     capped: bool | None = None
     predicted_cases: float | None = None
+    forecast_cases: float | None = None
+    horizon_days: int | None = None
     observations: int | None = None
     coverage_pct: float | None = None
     fallback_reason: str | None = None

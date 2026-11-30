@@ -130,9 +130,9 @@ Loads `GET /api/inventory` on mount. A compact summary line shows the medicine c
 Shows the same `StockLedger` with a **Stock ledger** summary and a `CoverStatus` estimate per medicine. Below the ledger, a **How much medicine is needed** panel totals the units required to bring every medicine up to the 30-day target and lists each shortfall. Admins get **Add stock** and **Remove stock** buttons globally and two actions per row; clicking a medicine name opens the add modal. The modal previews `current → after` units and cover status, and offers a **Use suggested N units** shortcut when stock is below target. Adds call `POST /api/inventory`; removals call `POST /api/inventory/remove`. Members see a read-only ledger with no mutation controls. The `addMedicine()` helper exists but is not used by any page yet.
 
 ### CalculatorPage (`/calculator`)
-Loads medicines from `GET /api/inventory` for the dropdown. A two-column layout puts the validated input form on the left and the forecast result on the right. The form collects current stock, average yearly sales, and days of stock to cover (default 30), then posts `medicine`, `current_stock`, `yearly_sales`, `days`, and the organization's state to `POST /api/calculate`. The result panel leads with target stock, uses `CoverageMeter` to show current stock against that target plus any shortfall or surplus, and lists the derivation and provenance. Changing any input clears the previous result. A `SeasonalityChart` below the result shows a 12-month demo dengue pattern for the organization's state, falling back to the national demo average. Non-dengue medicines return only a status and get a plain "Request received" message.
+Loads medicines from `GET /api/inventory` for the dropdown. A two-column layout puts the validated input form on the left and the forecast result on the right. The form collects current stock, average yearly sales, and a planning horizon from 15 days to 1 year (default 30 days), chosen with presets for 15 days, 1 month, 3 months, 6 months, and 1 year or entered as a custom day count. It posts `medicine`, `current_stock`, `yearly_sales`, `days`, and the organization's state to `POST /api/calculate`. The result panel leads with target stock for Dengue and horizon-projected cases for Cholera, uses `CoverageMeter` to show current stock against the target plus any shortfall or surplus, and lists the derivation and provenance. Changing any input clears the previous result. A `SeasonalityChart` below the result shows a 12-month demo dengue pattern for the organization's state, falling back to the national demo average. Medicines other than Dengue and Cholera return only a status and get a plain "Request received" message.
 
-> The UI sends the organization's state, so the backend uses state-month baselines and automatic rainfall lookup. It leaves `month` to the backend default; direct API calls can override `month` or `rain_prev_departure`.
+> The UI sends the organization's state and selected horizon, so the backend uses state-month baselines and automatic rainfall lookup for Dengue. Cholera projects the same monthly baseline across the submitted `days` without rainfall. It leaves `month` to the backend default; direct API calls can override `month` or `rain_prev_departure`.
 
 ### ProfilePage (`/profile`)
 Read-only display of the current user's name, email, organization name, and role, all from the API-backed session. Route guards keep the page available only to signed-in users with an organization.
@@ -183,8 +183,8 @@ The three feature pages share a quiet clinical visual language, with charts used
 
 ### 5.4 Run a calculation
 1. Go to `/calculator`.
-2. Pick a medicine, enter current stock, yearly sales, and days to cover.
-3. Submit → the result panel shows the target stock, a current-vs-target coverage bar, and the numbers behind the forecast.
+2. Pick a medicine, enter current stock and yearly sales, then choose a horizon from 15 days to 1 year (or enter a custom day count).
+3. Submit → the result panel shows the target stock (or horizon-projected Cholera cases), a current-vs-target coverage bar, and the numbers behind the forecast.
 4. The seasonality chart below shows the demo monthly pattern for the organization's state, or the national demo average if no state is set.
 
 ### 5.5 Handle join requests as an admin

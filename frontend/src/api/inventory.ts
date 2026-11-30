@@ -9,6 +9,7 @@ export type CalculationInput = {
   medicine: string
   current_stock: number
   yearly_sales: number
+  /** Planning horizon from 15 days to 365 days. */
   days: number
   /** Organization state; enables the state-month baseline and rainfall lookup. */
   state?: string
@@ -25,6 +26,8 @@ export type CalculationResponse = {
   adjustment_applied?: boolean
   capped?: boolean
   predicted_cases?: number
+  forecast_cases?: number
+  horizon_days?: number
   observations?: number
   coverage_pct?: number
   fallback_reason?: string
