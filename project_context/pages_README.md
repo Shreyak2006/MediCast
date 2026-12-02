@@ -1,376 +1,454 @@
-# Dashboard, Calculator, and Inventory — What They Show and Where the Data Comes From
+# Dashboard, Inventory, and Calculator — Agent Runbook
 
-This README documents the three operating pages in MediCast and the disease-first
-supply model they share.
+This document is for agents and developers changing the three operating pages of
+MediCast. It explains what each page displays, where every value comes from, the
+supply-plan math, permissions, and the edge cases that commonly cause bugs.
 
-| Page | Route | Source file |
-|---|---|---|
-| Dashboard | `/dashboard` | `frontend/src/pages/DashboardPage.tsx` |
-| Calculator | `/calculator` | `frontend/src/pages/CalculatorPage.tsx` |
-| Inventory | `/inventory` | `frontend/src/pages/InventoryPage.tsx` |
-
-All three require a logged-in user **and** an organization. The guards live in
-`frontend/src/App.tsx` (`RequireAuth` → `AuthLayout` → `RequireOrganization`).
-
-> **Important distinction:** inventory, stock movements, and demand rates are
-> stored per hospital in PostgreSQL. Case forecasts come from JSON model
-> artifacts copied out of `dataProcessing/`. None of the pages read raw CSV files
-> or call a live surveillance feed.
+For the wider architecture, see [`README.md`](README.md). For model coverage by
+state and district, see
+[`state_district_coverage_README.md`](state_district_coverage_README.md).
 
 ---
 
-## 1. The model in one paragraph
+## 1. Scope and source files
 
-A **case** needs **many medicines**. A physical medicine can also serve more
-than one disease: ORS, for example, can be planned for cholera and dengue while
-keeping one on-hand quantity. The `medicines` table stores the physical stock
-item and its unit. The `medicine_demand_rates` table stores one rate per
-medicine per disease, including the share of cases the rate applies to.
-
-```text
-diseases 1 ─── n medicine_demand_rates n ─── 1 medicines
-```
-
-The planning formula is:
-
-```text
-required units = ceil(expected cases × applies_to_share × units per case)
-gap            = max(0, required units − on-hand stock)
-```
-
-Disease requirements are shown separately. The Inventory restock queue sums the
-requirements for a medicine across diseases and compares that total with the one
-shared stock quantity.
-
-Missing inputs are never invented:
-
-- `per_case = NULL` → the item is shown as **Set rate** / `needs_rate`;
-- an unavailable forecast → the item is shown as **No forecast** / `no_forecast`.
-
----
-
-## 2. Data source map (quick reference)
-
-| Data shown | Backend endpoint | Backend implementation | Real origin |
+| Page | Route | Page component | Main components |
 |---|---|---|---|
-| Medicines, units, active flags, demand rates | `GET /api/inventory` | `routers/inventory.py` → `inventory_repo.py` | PostgreSQL `medicines` + `medicine_demand_rates` |
-| Disease-grouped supply plan | `GET /api/supply-plan?month=YYYY-MM&days=30` | `routers/supply_plan.py` → `services/demand_plan.py` | PostgreSQL inventory + rates + dengue/cholera model JSON |
-| Add/remove stock | `POST /api/inventory`, `POST /api/inventory/remove` | `routers/inventory.py` → `inventory_repo.py` | PostgreSQL `medicines` + append-only `stock_movements` |
-| Create a medicine | `POST /api/medicines` | `routers/inventory.py` → `inventory_repo.py` | PostgreSQL `medicines` |
-| Set a per-case rate | `PUT /api/inventory/rates` | `routers/inventory.py` → `inventory_repo.py` | PostgreSQL `medicine_demand_rates` |
-| Organization name/state/role | `GET /api/auth/me` | `routers/auth.py` → `auth_state.py` | PostgreSQL `hospitals`, `users`, `sessions` |
-| Dengue forecast | inside `GET /api/supply-plan` | `services/dengue_data.py` | `dengue_model.json` + `rain_latest.json` |
-| Cholera forecast | inside `GET /api/supply-plan` | `services/cholera.py` | `cholera_model.json` |
-| Dengue map by state | `GET /api/analytics/dengue-states?month=YYYY-MM` | `services/dengue_data.py` | `dengue_model.json` + `rain_latest.json` |
-| Dengue seasonality line | `GET /api/analytics/dengue-seasonality?state=…` | `services/dengue_data.py` | `dengue_model.json` |
+| Dashboard | `/dashboard` | `frontend/src/pages/DashboardPage.tsx` | `ReadinessBanner`, `PriorityList`, `SeasonalityChart` |
+| Inventory | `/inventory` | `frontend/src/pages/InventoryPage.tsx` | `StockLedger`, `CoverStatus` |
+| Calculator | `/calculator` | `frontend/src/pages/CalculatorPage.tsx` | `SupplyPlanTable`, `SeasonalityChart`, `IndiaDengueMap` |
 
-All frontend calls go through `frontend/src/api/http.ts`, which attaches
-`Authorization: Bearer <token>` from `localStorage` and prefixes
-`VITE_API_BASE_URL` (default `http://localhost:8000`).
+Shared frontend helpers:
 
-`GET /api/inventory` and `GET /api/supply-plan` require any signed-in member of
-an organization. `POST /api/medicines`, `POST /api/inventory`,
-`POST /api/inventory/remove`, and `PUT /api/inventory/rates` require an admin.
+| File | Responsibility |
+|---|---|
+| `frontend/src/api/inventory.ts` | Inventory and supply-plan API calls and types |
+| `frontend/src/api/analytics.ts` | Dengue map and seasonality API calls |
+| `frontend/src/lib/cover.ts` | Cover levels, labels, and 30-day threshold |
+| `frontend/src/lib/demand.ts` | Disease labels, `applies_to` labels, default shares |
+| `frontend/src/components/SupplyPlanTable.tsx` | Disease-grouped required/on-hand/gap table |
+| `frontend/src/components/ReadinessBanner.tsx` | Dashboard readiness level, summary, and four stats |
+| `frontend/src/components/PriorityList.tsx` | Dashboard restock and setup lists |
 
----
+Backend sources:
 
-## 3. Database schema added by migration 006
-
-`backend/src/app/migrations/006_supply_demand.sql`:
-
-- adds `medicines.is_active` and makes `medicines.unit` required;
-- drops the old `medicines.disease_id` column because a medicine can serve many
-  diseases;
-- creates `medicine_demand_rates` with a unique `(medicine_id, disease_id)`
-  pair, `per_case`, `applies_to`, `applies_to_share`, `note`, and `is_active`;
-- seeds the canonical medicine catalog and provisional rates for every existing
-  hospital;
-- marks the old `Dengue medicines` and `Cholera medicines` rows inactive instead
-  of deleting them, so any stock or stock-movement history is preserved.
-
-Stock is never moved or deleted by the migration. If a retired aggregate row
-still holds stock, Inventory shows a warning asking an admin to transfer that
-quantity to a current medicine.
-
-The canonical starting catalog and rates live in
-`backend/src/app/services/supply_catalog.py`. They are also repeated in the SQL
-migration so existing hospitals receive them without running application code.
-New organizations receive the same catalog from
-`inventory_repo.ensure_default_inventory()` when the organization is created.
-
-Seeded rates are starting values only. They are provisionally derived from
-hospital/WHO-style planning assumptions and must be verified locally. Items such
-as IV fluids for dengue are intentionally seeded with `per_case = NULL` because
-the volume depends on weight and clinical response.
+| File | Responsibility |
+|---|---|
+| `backend/src/app/routers/supply_plan.py` | `GET /api/supply-plan` |
+| `backend/src/app/services/demand_plan.py` | Builds the plan, formulas, statuses |
+| `backend/src/app/routers/inventory.py` | Inventory read/write endpoints |
+| `backend/src/app/inventory_repo.py` | Hospital-scoped PostgreSQL queries |
+| `backend/src/app/routers/analytics.py` | Dengue map and seasonality endpoints |
+| `backend/src/app/services/dengue_data.py` | Dengue forecast and seasonality |
+| `backend/src/app/services/cholera.py` | Cholera forecast and horizon projection |
+| `backend/src/app/services/helpers/rain.py` | Previous-month rainfall lookup |
 
 ---
 
-## 4. Dashboard page
+## 2. Access and shared assumptions
 
-File: `frontend/src/pages/DashboardPage.tsx`  
-Purpose: show the medicine supply plan for the selected disease month and
-planning horizon.
+All three routes sit inside this guard chain in `frontend/src/App.tsx`:
 
-### 4.1 What the page shows
+```text
+RequireAuth → AuthLayout → RequireOrganization → page
+```
 
-| UI element | What it displays | Where it comes from |
+- No logged-in user redirects to `/login`.
+- A logged-in user without an organization redirects to `/organization`.
+- The organization supplies `state` and `district`; the backend uses `state`
+  for forecasts. A missing state falls back to month-level or overall model
+  baselines.
+- Every API call goes through `frontend/src/api/http.ts`, which attaches the
+  bearer token stored in `localStorage` under `medicast.token`.
+- Reads are available to admins and members. All inventory writes require the
+  `admin` role on both the UI and the backend.
+
+Do not treat the frontend guard as security. The backend re-checks the role via
+`get_admin_user` for every mutation.
+
+---
+
+## 3. The shared supply model
+
+### 3.1 Records
+
+- `medicines` is a physical stock item per hospital: name, unit, quantity,
+  `is_active`.
+- `medicine_demand_rates` stores one provisional rate per medicine per disease:
+  - `per_case` — units one case needs; `NULL` means “set locally”.
+  - `applies_to` — `all`, `severe`, `antibiotic`, `under5`, `group_a`, or
+    `group_bc`.
+  - `applies_to_share` — fraction of cases the rate applies to (0–1).
+- `stock_movements` is an audit trail written by add/remove operations. The UI
+  does not currently expose movement history.
+- `diseases` currently contains `dengue` and `cholera`.
+- Creating an organization seeds the catalog for that hospital through
+  `ensure_default_inventory` in `backend/src/app/inventory_repo.py`. Seeding
+  never overwrites existing stock or edited rates.
+
+A medicine can serve multiple diseases. Its single on-hand quantity is shared;
+per-disease rates live in separate rows.
+
+### 3.2 Formula
+
+For each disease item:
+
+```text
+required      = ceil(expected_cases × applies_to_share × per_case)
+gap           = max(0, required − on_hand)
+days_of_cover = on_hand ÷ (required / horizon_days)
+```
+
+`required` is `NULL` when either the rate or the forecast is unavailable.
+`gap` is `NULL` in the same cases.
+
+### 3.3 Status values
+
+Per disease item and per medicine summary:
+
+| Status | Meaning |
+|---|---|
+| `needs_rate` | `per_case` is `NULL`; no estimate is possible |
+| `no_forecast` | Rate exists but the disease forecast is unavailable |
+| `good` | Required is zero, or cover is at least 30 days |
+| `watch` | Cover is at least 14 days but under 30 |
+| `critical` | Cover is under 14 days, or required > 0 with no cover value |
+
+The 30-day threshold is fixed in `frontend/src/lib/cover.ts` and
+`backend/src/app/services/demand_plan.py`. It does **not** change with the
+selected planning horizon.
+
+Disease-level forecast status is different from item status. It can be
+`available`, `no_model`, `unknown_state`, `no_data`, `insufficient_history`, or
+`month_not_observed`. The Calculator badge shows this raw value; the plan table
+shows item status.
+
+### 3.4 Combined medicine totals
+
+The response contains both `diseases` (per-disease item lists) and `medicines`
+(one summary per physical item).
+
+- Per-disease `gap` compares that disease's required units with the full shared
+  stock.
+- The `medicines` summary sums required units across diseases but suppresses the
+  total (`required = NULL`) if any disease using that medicine is unrated or has
+  no forecast. This avoids presenting a partial sum as a complete requirement.
+- The summary `gap` compares the combined requirement with the one shared stock
+  quantity, so the same stock is never counted twice.
+
+---
+
+## 4. Dashboard
+
+**Route:** `/dashboard`
+**File:** `frontend/src/pages/DashboardPage.tsx`
+
+### Behavior
+
+- Loads immediately and reloads when the month or horizon changes.
+- First load shows a skeleton; later loads keep the previous plan visible and
+  show a small “Refreshing…” note.
+- A failed request shows a generic error and a **Try again** button; backend
+  detail is not surfaced.
+- Month options: the last 12 **complete** calendar months. The current month is
+  excluded.
+- Horizon options: 15, 30, 60, or 90 days only.
+- Calls `GET /api/supply-plan?month=YYYY-MM&days=N`.
+
+### Readiness banner
+
+`ReadinessBanner` summarises the whole plan. Its level is chosen in this order:
+
+| Condition | Level | Title |
 |---|---|---|
-| **Organization** card | Organization name | `useAuth()` → `GET /api/auth/me` |
-| **Expected cases** | Sum of available disease forecasts for the horizon | `GET /api/supply-plan` |
-| **Items below target** | Count of disease-item rows with `gap > 0` | `GET /api/supply-plan` |
-| **Items needing a rate** | Count of rows with `status = needs_rate` | `GET /api/supply-plan` |
-| **Supply plan** | One table per disease: medicine, applies-to group, per-case rate, required units, on hand, gap, cover status | `GET /api/supply-plan` |
-| **Dengue signal across India** map | Predicted dengue cases by state for the selected month | `GET /api/analytics/dengue-states` |
-| **Dengue seasonality** chart | 12 monthly predicted-case baselines | `GET /api/analytics/dengue-seasonality` |
-| **Month** selector | Last 12 complete months, default latest | Generated in the component from the browser clock |
-| **Planning horizon** selector | 15, 30, 60, or 90 days | Sent to `GET /api/supply-plan` |
+| No medicines in the plan | `setup` | No stock tracked |
+| Any medicine with `status === "critical"` | `risk` | At risk |
+| Any medicine with `has_unrated` or `has_no_forecast` | `setup` | Needs setup |
+| Any medicine short or on watch | `watch` | Watch |
+| None of the above | `ready` | Ready |
 
-The month selector controls both the supply plan and the India map. The
-seasonality chart keeps its own highlight month.
+Its four stats are:
 
-### 4.2 How the data loads
-
-1. `GET /api/supply-plan?month=YYYY-MM&days=N` returns:
-   - `diseases`: forecast cases plus one item row per medicine rate;
-   - `medicines`: combined requirements for each physical stock item;
-   - `state`, `year`, `month`, and `days`.
-2. `IndiaDengueMap` and `SeasonalityChart` load their analytics independently.
-3. If the supply-plan request fails, the page shows an error notice and no
-   partial ledger.
-
-The Dashboard intentionally does **not** show a generic stock ledger or a total
-of mixed units. Tablets, litres, sets, courses, and blisters cannot be added
-together.
-
-### 4.3 Cover status
-
-Cover health uses a 30-day operational threshold:
-
-| Days of cover | Status |
+| Stat | Definition |
 |---|---|
-| 30 or more | Covered |
-| 14–29 | Watch |
-| Less than 14 | Critical |
-| No rate / no forecast | Unknown |
+| Forecast cases | Sum of available `expected_cases` across diseases |
+| Short items | Medicines in `plan.medicines` with `gap > 0` |
+| Runout risk | Medicines with `status === "critical"` |
+| Setup gaps | Medicines with `has_unrated` or `has_no_forecast` |
 
-The `required` and `gap` columns always refer to the selected planning horizon.
-When a longer horizon is selected, the cover badge still describes the 30-day
-operational risk while the gap shows how much is needed for the full horizon.
+The forecast-cases note names the available diseases, or reports
+“N of M forecasts available”. These are **medicine-level** counts, not
+disease-item counts.
 
-### 4.4 Dengue map and seasonality source
+### Restock priorities
 
-- `GET /api/analytics/dengue-states` loops over every state present in
-  `dengue_model.json`, applies the matching state-month baseline, and adds the
-  previous month's rainfall adjustment when `rain_latest.json` has a complete
-  row.
-- `GET /api/analytics/dengue-seasonality` returns the 12 monthly baseline
-  values for the organization state (or fallback state rules). It does **not**
-  apply rainfall.
-- The map outlines come from `@svg-maps/india` and are attributed to MapSVG,
-  CC BY 4.0, in the UI.
+- Up to five medicines with `gap > 0`.
+- Sorted by `days_of_cover` ascending, then by gap descending.
+- Each row links to Inventory, shows the diseases served, the gap quantity and
+  unit, and a “days of cover” badge.
+
+### Needs setup
+
+- Up to five medicines with `has_unrated` or `has_no_forecast`.
+- Unrated medicines sort first, then alphabetically.
+- Each row links to Inventory and shows why it cannot be estimated: “needs a
+  usage rate” and/or “forecast unavailable”, with a `Set rate` or
+  `No forecast` badge.
+
+### Demand outlook
+
+- Shows one card per disease returned, with expected cases or the reason the
+  forecast is unavailable.
+- `SeasonalityChart` calls
+  `GET /api/analytics/dengue-seasonality?state=<org state>`.
+- The chart highlights the month selected in the page header; the chart's own
+  month selector is hidden on this page.
+- Seasonality is dengue-only.
+
+The Dashboard does not render an India map or the full supply-plan table; use
+Inventory's restock queue or the Calculator for those views.
 
 ---
 
-## 5. Inventory page
+## 5. Inventory
 
-File: `frontend/src/pages/InventoryPage.tsx`
-Purpose: record stock and maintain the per-case rates used by the supply plan.
+**Route:** `/inventory`
+**File:** `frontend/src/pages/InventoryPage.tsx`
 
-### 5.1 Stock position
+### Behavior
 
-The page shows three counts, not a total of mixed units:
+- Loads once on mount, in parallel:
+  - `GET /api/inventory`
+  - `GET /api/supply-plan` for the **current** month and 30 days
+- Reloads both after every successful add, remove, or rate update.
+- Members see a read-only ledger and no action buttons.
+- Admins get Add stock, Remove stock, and Set usage rate.
 
-| Metric | Meaning |
+### Displayed values
+
+| Element | Definition |
 |---|---|
-| **Medicines** | Number of physical stock rows, including retired rows |
-| **Below target** | Medicines with a combined gap in the current 30-day plan |
-| **Need a rate** | Active medicines with no rate, or with an unrated disease rate |
+| Medicines | Total inventory rows, including retired items |
+| Below target | Count of `plan.medicines` with `gap > 0` |
+| Need a rate | Active medicines with no rates, or at least one `per_case = NULL` |
+| Stock items | Ledger of medicine, on-hand quantity, unit, served diseases, cover |
+| Restock queue | `plan.medicines` with `gap > 0`, with days of cover and suggested quantity |
 
-### 5.2 Stock items
+Search filters both the stock ledger and the restock queue by medicine name and
+disease label. The stock and restock panels show their own filtered counts.
 
-`StockLedger` lists:
+Retired items (`is_active = false`) are excluded from the supply plan. If a
+retired item still holds stock, an error notice asks the admin to transfer it.
+Migration 006 marks the old aggregate rows `Dengue medicines` and
+`Cholera medicines` as retired.
 
-- medicine name;
-- on-hand quantity and its unit;
-- the disease or diseases the medicine serves;
-- a combined cover estimate when one can be calculated;
-- **Retired** for inactive rows;
-- add/remove actions for admins.
+### Add stock
 
-Admin actions open one dialog with three modes:
+- Admin only.
+- Accepts a tracked medicine or a new name.
+- For a new medicine, an editable unit is shown; the default is `units`.
+- Quantity must be a positive whole number.
+- Adding an existing medicine increments its quantity and writes a
+  `stock_movements` row.
+- Adding a new medicine creates it and sets the initial quantity.
+- The form previews current stock and post-receipt stock, and can prefill the
+  suggested gap quantity from the current 30-day plan.
 
-| Mode | Effect | API |
-|---|---|---|
-| Add stock | Increments an existing item or creates a medicine when the name is new | `POST /api/inventory` |
-| Remove stock | Decrements stock and rejects removals above the available quantity | `POST /api/inventory/remove` |
-| Usage rate | Saves units per case and the share of cases for one disease | `PUT /api/inventory/rates` |
+### Remove stock
 
-Every quantity change writes a `stock_movements` row with the acting user,
-old/new quantity, change, and reason. There are no batch, expiry, supplier, or
-dispensing records.
+- Admin only.
+- Only tracked medicines can be selected.
+- Quantity must be a positive whole number and cannot exceed on-hand stock.
+- Writes a `stock_movements` row.
 
-### 5.3 Rate editor
+### Set usage rate
 
-The usage-rate mode asks for:
+- Admin only.
+- Only tracked medicines can be selected; the backend returns `404` otherwise.
+- Disease must be `dengue` or `cholera`; the backend returns `422` for unknown
+  diseases.
+- `Units per case` accepts zero or greater; blank saves `per_case = NULL`
+  (“set locally”).
+- `Share of cases (%)` must be between 0 and 100 and is stored as 0–1.
+- Choosing an `applies_to` group loads its usual share:
 
-| Field | Meaning |
+| Group | Default share |
 |---|---|
-| Disease | Dengue or cholera |
-| Units per case | Units of this medicine one case needs; blank means “set locally” |
-| Applies to | All, severe, antibiotic, under-5, group A, or group B/C |
-| Share of cases (%) | Share of forecast cases the rate applies to |
+| All cases | 100% |
+| Severe | 20% |
+| Antibiotic | 60% |
+| Under 5 | 20% |
+| Group A | 80% |
+| Group B/C | 20% |
 
-Choosing an `applies_to` group loads its usual share, but the share remains
-editable. One medicine can have one rate per disease. Saving a rate updates the
-existing row for that medicine/disease pair.
-
-The rate is deliberately per medicine and per disease, not per
-“Dengue medicines” or “Cholera medicines” category.
-
-### 5.4 Restock queue
-
-The queue lists medicines whose combined 30-day requirement exceeds on-hand
-stock. The suggested addition is the combined gap. A quick-fill button opens the
-Add stock dialog with that quantity prefilled.
-
-The combined gap is calculated as `max(0, summed requirement − one on-hand
-quantity)`, so shared items such as ORS are not double-counted. If any disease
-using the medicine lacks a rate or forecast, the combined requirement and gap
-are withheld rather than presenting a misleading partial total.
+- Saving upserts the rate for that medicine/disease pair.
 
 ---
 
-## 6. Calculator page
+## 6. Calculator
 
-File: `frontend/src/pages/CalculatorPage.tsx`
-Purpose: inspect one disease’s supply plan for a chosen month and horizon.
+**Route:** `/calculator`
+**File:** `frontend/src/pages/CalculatorPage.tsx`
 
-### 6.1 Inputs
+### Behavior
 
-| Input | Behaviour |
+- Does not load on mount. The user must submit the form.
+- Inputs:
+  - Disease: `dengue` or `cholera` (default dengue).
+  - Month: the last 12 complete calendar months.
+  - Horizon: 15, 30, 60, 90, 180, or 365 days.
+- Changing any input clears the previous result.
+- Calls the same `GET /api/supply-plan` endpoint as the Dashboard.
+- After the response, selects only the chosen disease on the client.
+- Error messages surface the backend detail when available.
+
+### Displayed values
+
+| Element | Definition |
 |---|---|
-| Disease | Dengue or cholera |
-| Month | Last 12 complete months |
-| Planning horizon | 15, 30, 60, 90, 180, or 365 days |
+| Expected cases | Selected disease's forecast over the horizon |
+| Items below target | Selected disease items with `gap > 0` |
+| Items needing a rate | Selected disease items with `status === "needs_rate"` |
+| Forecast table | `SupplyPlanTable` for the single selected disease |
+| Seasonality chart | Shown only for dengue; uses the organization's state |
+| Dengue map | Shown only for dengue; uses the selected month and org state |
 
-There is no medicine-name category selector and no yearly-sales input. The
-calculator calls the same `GET /api/supply-plan` endpoint as the Dashboard and
-shows the selected disease’s table from that response.
+If the plan contains no entry for the selected disease, the page shows “No
+demand rates are configured for \<disease\> yet” and points the user to
+Inventory.
 
-### 6.2 Result
+The result card also explains whether the forecast is available and includes the
+organization state in the expected-cases caption.
 
-The result panel shows:
+For dengue, the page also renders:
 
-- expected cases and forecast status;
-- number of items below target;
-- number of items needing a rate;
-- the same per-disease supply-plan table used on the Dashboard;
-- the dengue seasonality chart for dengue.
+- `SeasonalityChart` with the selected month highlighted and its internal month
+  selector hidden.
+- `IndiaDengueMap`, which calls
+  `GET /api/analytics/dengue-states?month=YYYY-MM` and highlights the
+  organization's state when the model contains it.
 
-On-hand quantities come from Inventory. Per-case values come from the rate
-editor. Forecast status and case projections come from the model artifacts.
-
----
-
-## 7. Forecast details
-
-### 7.1 Dengue
-
-`backend/src/app/services/dengue_data.py` exposes
-`dengue_expected_cases_for_horizon()`.
-
-```text
-baseline_log   = state-month mean, else month fallback, else overall mean
-adjusted_log   = baseline_log + intercept + slope × clipped_rain_departure
-monthly_cases  = expm1(adjusted_log)
-horizon_cases  = monthly_cases × days / days_in_selected_month
-```
-
-Rainfall is optional. When `rain_latest.json` has no complete previous-month
-entry, the baseline is used without an adjustment.
-
-### 7.2 Cholera
-
-`backend/src/app/services/cholera.py` exposes
-`cholera_expected_cases_for_horizon()`.
-
-```text
-monthly_cases = state-month observed mean
-horizon_cases = monthly_cases × days / days_in_selected_month
-```
-
-A state-month is available only when it has at least two yearly observations.
-Missing observations are never filled with zero. Unknown states, insufficient
-history, and missing months return `None` plus a reason, which becomes a
-`no_forecast` row in the supply plan.
-
-### 7.3 Planning example
-
-For a disease with 20 expected cases, ORS at 10 litres per case for all cases:
-
-```text
-required = ceil(20 × 1.0 × 10) = 200 litres
-```
-
-If the hospital has 50 litres on hand, the disease row shows a gap of 150
-litres. If another disease also uses ORS, its requirement is shown in that
-disease’s table and added once to the combined Inventory requirement.
+Both are model estimates, not a live surveillance feed.
 
 ---
 
-## 8. Retired aggregate rows
+## 7. Page differences at a glance
 
-Migration 006 marks these old rows inactive rather than deleting them:
-
-- `Dengue medicines`
-- `Cholera medicines`
-
-They are excluded from the supply plan. If either row still holds stock,
-Inventory shows a warning. The intended correction is:
-
-1. add that quantity to the appropriate current medicine (for example
-   Paracetamol or ORS);
-2. remove the quantity from the retired row.
-
-This preserves the audit trail instead of silently discarding stock history.
+| Aspect | Dashboard | Inventory | Calculator |
+|---|---|---|---|
+| Loads automatically | Yes | Yes, once on mount | No |
+| Month | Last 12 complete | Current month | Last 12 complete |
+| Horizon | 15/30/60/90 days | Fixed 30 days | 15/30/60/90/180/365 days |
+| Disease scope | All diseases | All medicines | One selected disease |
+| Map | No | No | Dengue only |
+| Seasonality | Dengue | No | Dengue only |
+| Writes | None | Admin only | None |
+| Metrics counted by | Unique medicine rows | Unique medicine rows | Disease item rows |
 
 ---
 
-## 9. Related files
+## 8. API map
 
-```text
-backend/src/app/migrations/006_supply_demand.sql        # schema + seed data
-backend/src/app/services/supply_catalog.py             # canonical catalog/rates
-backend/src/app/services/demand_plan.py                # per-disease plan engine
-backend/src/app/routers/supply_plan.py                 # GET /api/supply-plan
-backend/src/app/inventory_repo.py                      # stock + rate persistence
-backend/src/app/routers/inventory.py                   # inventory/rate endpoints
-backend/src/app/schemas.py                             # request/response models
-frontend/src/api/inventory.ts                          # API client and types
-frontend/src/components/SupplyPlanTable.tsx            # disease-grouped table
-frontend/src/components/StockLedger.tsx                # inventory table
-frontend/src/lib/cover.ts                              # cover labels/thresholds
-frontend/src/lib/demand.ts                             # disease/applies-to labels
-```
+| Endpoint | Used by | Auth | Notes |
+|---|---|---|---|
+| `GET /api/inventory` | Inventory | Any org member | Hospital-scoped list |
+| `POST /api/inventory` | Inventory | Admin | Add stock; creates medicine if new |
+| `POST /api/inventory/remove` | Inventory | Admin | Rejects removal above stock with `409` |
+| `PUT /api/inventory/rates` | Inventory | Admin | Upserts one medicine/disease rate |
+| `POST /api/medicines` | Not called by these pages | Admin | Creates an empty medicine; client helper exists |
+| `GET /api/supply-plan` | Dashboard, Inventory, Calculator | Any org member | `days` 15–365, `month` `YYYY-MM` |
+| `GET /api/analytics/dengue-states` | Calculator | Logged-in user | State-level dengue estimates |
+| `GET /api/analytics/dengue-seasonality` | Dashboard, Calculator | Logged-in user | 12 monthly dengue values |
 
-Tests:
+All inventory and supply-plan responses are scoped to the caller's
+`hospital_id`. A user without an organization gets `403`.
+
+Useful backend errors:
+
+| Status | Meaning |
+|---|---|
+| `403` | No organization, or non-admin attempted a write |
+| `404` | Medicine not found for remove/rate |
+| `409` | Duplicate medicine, or not enough stock to remove |
+| `422` | Invalid disease, empty medicine name, or invalid payload |
+
+---
+
+## 9. Invariants and gotchas
+
+- **Two kinds of status.** Disease forecast status and item cover status are
+  different. Do not display one as the other.
+- **Missing data is never invented.** A null rate yields `needs_rate`; an
+  unavailable forecast yields `no_forecast`. No zero is substituted.
+- **Cover health is always 30 days.** A 365-day Calculator horizon changes the
+  required quantity but not the good/watch/critical threshold.
+- **Shared stock.** One medicine quantity can serve several diseases. Per-disease
+  gaps may each compare against the full quantity; use the summary row for the
+  combined view.
+- **Partial totals are hidden.** If any disease using a medicine lacks a rate or
+  forecast, the combined `required` is null.
+- **Months differ by page.** Dashboard and Calculator use the last 12 complete
+  months; Inventory always uses the current calendar month.
+- **Retired stock is not planned.** Retired medicines are skipped by
+  `build_supply_plan`; the UI warns when they still hold stock.
+- **Item counts are not unit sums.** Tablets, litres, and sets are never added
+  together.
+- **Forecasts are artifacts.** Dengue and cholera values come from JSON files
+  under `backend/src/app/data/`, loaded at startup. No pandas or scikit-learn
+  runs in the request path.
+- **Rates are provisional.** The seeded values are planning assumptions, not
+  clinical guidance. Do not present them as verified protocol.
+- **Map coverage is partial.** The Calculator's dengue map only includes states
+  present in the model’s seasonal table. Missing states render as zero/low.
+- **Empty plan is valid.** A hospital with no rates gets an empty disease list,
+  not an error.
+- **Date handling.** Month keys are `YYYY-MM`; the backend validates the pattern
+  and the frontend only offers complete months where relevant.
+
+---
+
+## 10. Debug map
+
+| Symptom | Check first |
+|---|---|
+| “No demand rates are configured” | Inventory rates for that disease; `medicine_demand_rates` rows |
+| Expected cases show “—” or “Forecast unavailable” | Organization state, selected month, cholera model coverage, dengue seasonal table |
+| Items show “Set rate” | `per_case` is null for that medicine/disease |
+| Wrong on-hand quantity | `GET /api/inventory` for the hospital; stock movement history |
+| Calculator dengue map empty or all low | `/api/analytics/dengue-states`; state names in `dengue_model.json` |
+| Seasonality missing | It is dengue-only; check `/api/analytics/dengue-seasonality` |
+| Admin cannot edit | Role in `/api/auth/me`; backend `get_admin_user` |
+| Member sees no buttons | Expected; members are read-only |
+| Combined required is “—” | One disease using that medicine is unrated or has no forecast |
+| Restock queue says all rated items meet target but something is unrated | Restock only lists `gap > 0`; unrated items have null gap |
+
+---
+
+## 11. Run and verify locally
 
 ```bash
-python backend/tests/test_demand_plan.py
-python backend/tests/test_inventory_repo.py
-python backend/tests/test_inventory_api.py
-python backend/tests/test_cholera_baseline.py
+# Backend
+cd backend
+uv sync
+uv run fastapi dev
+
+# Frontend (separate terminal)
+cd frontend
+npm install
+npm run dev
 ```
 
----
+Open `http://localhost:5173`, sign in, create or join an organization, then open
+the three routes. The root `npm run build` delegates to the frontend build.
 
-## 10. Common issues
+To change behavior:
 
-| Symptom | Check |
+| Change | Start here |
 |---|---|
-| Every item says **Set rate** | The hospital has not set local per-case rates. Use Inventory → Usage rate. |
-| A disease says **No forecast** | Check the organization state and selected month against the model artifact coverage. |
-| ORS shows a requirement in one disease and “Set rate” in another | Expected: ORS has one stock quantity but separate rates per disease. Set the missing disease rate locally, or leave it unplanned. |
-| Inventory says an item is **Retired** but holds stock | Transfer the stock to a current medicine, then remove it from the retired row. |
-| Combined Inventory gap differs from one disease table | Disease tables show that disease alone; Inventory combines all diseases using the same stock item. |
-| Rates changed on one page but not another | Both Dashboard and Calculator read the same supply-plan endpoint and database records. Refresh the page after editing rates. |
+| Plan formula or statuses | `backend/src/app/services/demand_plan.py` |
+| Forecast values | `backend/src/app/services/dengue_data.py`, `cholera.py` |
+| Inventory persistence | `backend/src/app/inventory_repo.py` |
+| API contracts | `backend/src/app/schemas.py`, `backend/src/app/routers/` |
+| Page layout or metrics | the three page components |
+| Cover labels and threshold | `frontend/src/lib/cover.ts` |
+| Disease and share labels | `frontend/src/lib/demand.ts` |

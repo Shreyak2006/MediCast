@@ -16,6 +16,8 @@ type SeasonalityChartProps = {
   state?: string
   medicine?: string
   disease?: string
+  highlightMonth?: string
+  showMonthSelector?: boolean
 }
 
 type MonthOption = { key: string; label: string; fullLabel: string }
@@ -37,11 +39,18 @@ function getRecentMonths(count = 12): MonthOption[] {
   })
 }
 
-function SeasonalityChart({ state, medicine, disease }: SeasonalityChartProps) {
+function SeasonalityChart({
+  state,
+  medicine,
+  disease,
+  highlightMonth,
+  showMonthSelector = true,
+}: SeasonalityChartProps) {
   const selectedDisease = disease ?? (medicine === 'Dengue medicines' ? 'dengue' : medicine)
   const isDengue = !selectedDisease || selectedDisease === 'dengue'
   const months = useMemo(() => getRecentMonths(12), [])
-  const [selectedKey, setSelectedKey] = useState(months[months.length - 1].key)
+  const [internalKey, setInternalKey] = useState(months[months.length - 1].key)
+  const selectedKey = highlightMonth ?? internalKey
   const [points, setPoints] = useState<SeasonPoint[]>([])
   const [error, setError] = useState('')
 
@@ -69,6 +78,10 @@ function SeasonalityChart({ state, medicine, disease }: SeasonalityChartProps) {
 
   const selected = months.find((month) => month.key === selectedKey) ?? months[months.length - 1]
   const selectedValue = points.find((point) => point.key === selectedKey)?.cases ?? 0
+  const peak = points.reduce<SeasonPoint | null>(
+    (best, point) => (!best || point.cases > best.cases ? point : best),
+    null,
+  )
   const title = isDengue ? `Dengue seasonality · ${state ?? 'All states'}` : `Seasonality · ${selectedDisease}`
 
   return (
@@ -83,12 +96,12 @@ function SeasonalityChart({ state, medicine, disease }: SeasonalityChartProps) {
               : 'Seasonality chart is currently available for dengue model estimates.'}
           </p>
         </div>
-        {isDengue && (
+        {isDengue && showMonthSelector && (
           <label className="block w-full sm:w-44">
             <span className="sr-only">Highlight month</span>
             <select
               value={selectedKey}
-              onChange={(event) => setSelectedKey(event.target.value)}
+              onChange={(event) => setInternalKey(event.target.value)}
               className="tabular-data input-control text-sm"
             >
               {months.map((month) => (
@@ -156,7 +169,10 @@ function SeasonalityChart({ state, medicine, disease }: SeasonalityChartProps) {
 
           {error && <p className="mt-3 text-xs text-danger-ink">{error}</p>}
           <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2 border-t border-line pt-3">
-            <p className="text-xs text-muted">{selected.fullLabel} · highlighted month</p>
+            <p className="text-xs text-muted">
+              {selected.fullLabel} highlighted
+              {peak && peak.cases > 0 ? ` · peak in ${peak.label}` : ''}
+            </p>
             <p className="tabular-data text-sm font-medium text-ink">
               {formatNumber(selectedValue)} model-estimated cases
             </p>

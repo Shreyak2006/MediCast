@@ -1,0 +1,837 @@
+state,district,has_dengue_history,has_2026_rainfall,has_both
+Andhra Pradesh,anakapalli,false,true,false
+Andhra Pradesh,anantapuramu,false,true,false
+Andhra Pradesh,annamayya district,false,true,false
+Andhra Pradesh,bapatla,false,true,false
+Andhra Pradesh,chittoor,true,true,true
+Andhra Pradesh,dr b r ambedkar konaseema,false,true,false
+Andhra Pradesh,east godavari,false,true,false
+Andhra Pradesh,eluru,false,true,false
+Andhra Pradesh,guntur,false,true,false
+Andhra Pradesh,kadapa,true,false,false
+Andhra Pradesh,kakinada,false,true,false
+Andhra Pradesh,krishna,true,true,true
+Andhra Pradesh,kurnool,false,true,false
+Andhra Pradesh,nandyal,false,true,false
+Andhra Pradesh,nellore,true,false,false
+Andhra Pradesh,ntr district,false,true,false
+Andhra Pradesh,palnadu,false,true,false
+Andhra Pradesh,parvathipuram manyam,false,true,false
+Andhra Pradesh,prakasam,true,true,true
+Andhra Pradesh,spsr nellore,false,true,false
+Andhra Pradesh,sri alluri sitharamaraju district,false,true,false
+Andhra Pradesh,sri sathyasai district,false,true,false
+Andhra Pradesh,srikakulam,true,true,true
+Andhra Pradesh,tirupati,false,true,false
+Andhra Pradesh,visakhapatnam,true,false,false
+Andhra Pradesh,vishakhapatnam,false,true,false
+Andhra Pradesh,vizianagaram,false,true,false
+Andhra Pradesh,west godavari,true,true,true
+Andhra Pradesh,ysr district,false,true,false
+Arunachal Pradesh,anjaw,false,true,false
+Arunachal Pradesh,changlang,false,true,false
+Arunachal Pradesh,dibang valley,false,true,false
+Arunachal Pradesh,east kameng,true,true,true
+Arunachal Pradesh,east siang,true,true,true
+Arunachal Pradesh,kurung kumey,false,true,false
+Arunachal Pradesh,lohit,false,true,false
+Arunachal Pradesh,lower dibang valley,false,true,false
+Arunachal Pradesh,lower subansiri,false,true,false
+Arunachal Pradesh,papum pare,true,false,false
+Arunachal Pradesh,papum-pare,false,true,false
+Arunachal Pradesh,tawang,false,true,false
+Arunachal Pradesh,tirap,false,true,false
+Arunachal Pradesh,upper siang,true,true,true
+Arunachal Pradesh,upper subansiri,false,true,false
+Arunachal Pradesh,west kameng,false,true,false
+Arunachal Pradesh,west siang,true,true,true
+Assam,bajali,false,true,false
+Assam,baksa,false,true,false
+Assam,barpeta,false,true,false
+Assam,biswanath,false,true,false
+Assam,bongaigaon,true,true,true
+Assam,cachar,false,true,false
+Assam,charaideo,false,true,false
+Assam,chirang,false,true,false
+Assam,darrang,false,true,false
+Assam,dhemaji,true,true,true
+Assam,dhubri,true,true,true
+Assam,dibrugarh,true,true,true
+Assam,goalpara,true,true,true
+Assam,golaghat,false,true,false
+Assam,hailakandi,false,true,false
+Assam,hojai,false,true,false
+Assam,jorhat,true,true,true
+Assam,kamrup,true,false,false
+Assam,kamrup metro,false,true,false
+Assam,kamrup rural,false,true,false
+Assam,karbi analog,false,true,false
+Assam,karbi-anglong,true,false,false
+Assam,kokrajhar,true,true,true
+Assam,lakhimpur,true,true,true
+Assam,majuli,false,true,false
+Assam,morigaon,false,true,false
+Assam,n.c hills,false,true,false
+Assam,nagaon,true,true,true
+Assam,nalbari,false,true,false
+Assam,sibsagar,false,true,false
+Assam,sonitpur,true,true,true
+Assam,sonitpur (tezpur),true,false,false
+Assam,tamulpur,false,true,false
+Assam,tinsukia,true,true,true
+Assam,udalguri,false,true,false
+Assam,west karbi anglong,false,true,false
+Bihar,arariya,false,true,false
+Bihar,arwal,true,true,true
+Bihar,aurangabad,true,true,true
+Bihar,banka,false,true,false
+Bihar,begusarai,false,true,false
+Bihar,bhabua,true,true,true
+Bihar,bhagalpur,true,true,true
+Bihar,bhojpur,true,true,true
+Bihar,buxar,false,true,false
+Bihar,drabhanga,false,true,false
+Bihar,gaya,true,true,true
+Bihar,gopalganj,false,true,false
+Bihar,jahanabad,false,true,false
+Bihar,jamui,false,true,false
+Bihar,jehanabad,true,false,false
+Bihar,katihar,false,true,false
+Bihar,khagaria,true,true,true
+Bihar,kishanganj,false,true,false
+Bihar,lakhisarai,false,true,false
+Bihar,madhepura,false,true,false
+Bihar,madubani,false,true,false
+Bihar,munger,true,true,true
+Bihar,muzaffarpur,true,true,true
+Bihar,nalanda,true,true,true
+Bihar,nawada,false,true,false
+Bihar,pachim champaran,false,true,false
+Bihar,patna,true,true,true
+Bihar,purba champaran,false,true,false
+Bihar,purnia,true,true,true
+Bihar,rohtas,false,true,false
+Bihar,saharsa,false,true,false
+Bihar,samastipur,true,true,true
+Bihar,saran,false,true,false
+Bihar,sheikhpura,false,true,false
+Bihar,sheohar,false,true,false
+Bihar,sitamarhi,false,true,false
+Bihar,siwan,true,true,true
+Bihar,supaul,false,true,false
+Bihar,vaishali,false,true,false
+Chhattisgarh,balod,false,true,false
+Chhattisgarh,baloda bazar,false,true,false
+Chhattisgarh,balrampur,false,true,false
+Chhattisgarh,bastar,true,true,true
+Chhattisgarh,bemetara,false,true,false
+Chhattisgarh,bijapur,false,true,false
+Chhattisgarh,bilaspur,false,true,false
+Chhattisgarh,dantewara,false,true,false
+Chhattisgarh,dhamtari,false,true,false
+Chhattisgarh,durg,true,true,true
+Chhattisgarh,gariaband,false,true,false
+Chhattisgarh,janjgir_champa,false,true,false
+Chhattisgarh,jashpur,false,true,false
+Chhattisgarh,kabirdham,false,true,false
+Chhattisgarh,kanker,false,true,false
+Chhattisgarh,khairagarh-chhuikhadan-gandai,false,true,false
+Chhattisgarh,kondagaon,false,true,false
+Chhattisgarh,korba,true,true,true
+Chhattisgarh,korea,false,true,false
+Chhattisgarh,koriya,true,false,false
+Chhattisgarh,mahasamund,false,true,false
+Chhattisgarh,manendragarh-chirmiri-bharatpur,false,true,false
+Chhattisgarh,mohala-manpur-chowki,false,true,false
+Chhattisgarh,mungeli,false,true,false
+Chhattisgarh,narayanpur,false,true,false
+Chhattisgarh,raigarh,true,true,true
+Chhattisgarh,raipur,true,true,true
+Chhattisgarh,rajnandgaon,false,true,false
+Chhattisgarh,sakti,false,true,false
+Chhattisgarh,sarangarh-bilaigarh,false,true,false
+Chhattisgarh,sukma,true,true,true
+Chhattisgarh,surajpur,false,true,false
+Chhattisgarh,surguja,false,true,false
+Goa,north goa,true,true,true
+Goa,south goa,true,true,true
+Gujarat,ahmadabad,false,true,false
+Gujarat,amreli,false,true,false
+Gujarat,anand,false,true,false
+Gujarat,aravalli,false,true,false
+Gujarat,banaskantha,true,true,true
+Gujarat,bharuch,false,true,false
+Gujarat,bhavnagar,false,true,false
+Gujarat,botad,false,true,false
+Gujarat,chhota udepur,false,true,false
+Gujarat,dahod,false,true,false
+Gujarat,dangs,false,true,false
+Gujarat,devbhoomi dwarka,false,true,false
+Gujarat,gandhinagar,false,true,false
+Gujarat,gir somnath,true,true,true
+Gujarat,jamnagar,true,true,true
+Gujarat,junagadh,true,false,false
+Gujarat,junagarh,false,true,false
+Gujarat,kachchh,false,true,false
+Gujarat,khera,false,true,false
+Gujarat,mahesana,false,true,false
+Gujarat,mahisagar,false,true,false
+Gujarat,morbi,false,true,false
+Gujarat,narmada,false,true,false
+Gujarat,navsari,false,true,false
+Gujarat,panchmahal,false,true,false
+Gujarat,patan,true,true,true
+Gujarat,porbandar,false,true,false
+Gujarat,rajkot,false,true,false
+Gujarat,sabar kantha,false,true,false
+Gujarat,sabarkantha,true,false,false
+Gujarat,surat,false,true,false
+Gujarat,surendranagar,false,true,false
+Gujarat,tapi,true,true,true
+Gujarat,vadodara,true,true,true
+Gujarat,valsad,false,true,false
+Haryana,ambala,true,true,true
+Haryana,bhiwani,false,true,false
+Haryana,charkhi dadri,false,true,false
+Haryana,faridabad,true,true,true
+Haryana,fatehabad,false,true,false
+Haryana,gurgaon,true,true,true
+Haryana,hisar,false,true,false
+Haryana,jhajjar,false,true,false
+Haryana,jind,false,true,false
+Haryana,kaithal,false,true,false
+Haryana,karnal,false,true,false
+Haryana,kurukshetra,false,true,false
+Haryana,mahendragarh,false,true,false
+Haryana,nuh,true,true,true
+Haryana,palwal,false,true,false
+Haryana,panchkula,false,true,false
+Haryana,panipat,false,true,false
+Haryana,rewari,false,true,false
+Haryana,rohtak,false,true,false
+Haryana,sirsa,false,true,false
+Haryana,sonipat,false,true,false
+Haryana,yamunanagar,false,true,false
+Himachal Pradesh,bilaaspur,false,true,false
+Himachal Pradesh,bilaspur,true,false,false
+Himachal Pradesh,chamba,false,true,false
+Himachal Pradesh,hamirpurr,false,true,false
+Himachal Pradesh,kangra,false,true,false
+Himachal Pradesh,kinnaur,false,true,false
+Himachal Pradesh,kullu,false,true,false
+Himachal Pradesh,lahul and spiti,false,true,false
+Himachal Pradesh,mandi,false,true,false
+Himachal Pradesh,shimla,false,true,false
+Himachal Pradesh,sirmaur,false,true,false
+Himachal Pradesh,solan,true,true,true
+Himachal Pradesh,una,false,true,false
+Jharkhand,bokaro,true,true,true
+Jharkhand,chatra,false,true,false
+Jharkhand,deoghar,false,true,false
+Jharkhand,dhanbad,true,true,true
+Jharkhand,dumka,false,true,false
+Jharkhand,east singhbhum,true,true,true
+Jharkhand,garhwa,true,true,true
+Jharkhand,giridih,false,true,false
+Jharkhand,godda,true,true,true
+Jharkhand,gumla,false,true,false
+Jharkhand,hazaribagh,false,true,false
+Jharkhand,jamtara,false,true,false
+Jharkhand,khunti,true,true,true
+Jharkhand,koderma,false,true,false
+Jharkhand,latehar,false,true,false
+Jharkhand,lohardaga,false,true,false
+Jharkhand,pakur,true,true,true
+Jharkhand,palamu,false,true,false
+Jharkhand,ramgarh,false,true,false
+Jharkhand,ranchi,true,true,true
+Jharkhand,sahebganj,true,true,true
+Jharkhand,saraikela,false,true,false
+Jharkhand,saraikela kharsawan,true,false,false
+Jharkhand,simdega,false,true,false
+Jharkhand,west singhbhum,false,true,false
+Karnataka,bagalkot,true,true,true
+Karnataka,ballari,true,false,false
+Karnataka,banglore urban,false,true,false
+Karnataka,belagavi,true,false,false
+Karnataka,belgaum,true,true,true
+Karnataka,bellary,false,true,false
+Karnataka,bengaluru,true,false,false
+Karnataka,bengaluru rural,true,true,true
+Karnataka,bengaluru urban,true,false,false
+Karnataka,bidar,true,true,true
+Karnataka,bijaapur,false,true,false
+Karnataka,bijapur,true,false,false
+Karnataka,chamarajanagar,true,true,true
+Karnataka,chikballapur,false,true,false
+Karnataka,chikkaballapur,true,false,false
+Karnataka,chikkaballapura,true,false,false
+Karnataka,chikkamagaluru,true,false,false
+Karnataka,chikmagalur,false,true,false
+Karnataka,chitradurga,true,true,true
+Karnataka,dakshin kannada,true,true,true
+Karnataka,dakshina kannada,true,false,false
+Karnataka,davanagere,true,false,false
+Karnataka,davangere,true,true,true
+Karnataka,dharwad,true,true,true
+Karnataka,gadag,true,true,true
+Karnataka,gulbarga,true,true,true
+Karnataka,hassan,true,true,true
+Karnataka,haveri,true,true,true
+Karnataka,kalaburagi,true,false,false
+Karnataka,kodagu,false,true,false
+Karnataka,kolar,true,true,true
+Karnataka,koppal,true,true,true
+Karnataka,mandhya,false,true,false
+Karnataka,mandya,true,false,false
+Karnataka,mysuru,true,true,true
+Karnataka,raichur,true,true,true
+Karnataka,ramanagara,true,false,false
+Karnataka,ramnagar,false,true,false
+Karnataka,shimoga,true,true,true
+Karnataka,tumakuru,true,false,false
+Karnataka,tumkur,true,true,true
+Karnataka,udupi,true,true,true
+Karnataka,uttar kannada,false,true,false
+Karnataka,uttara kannada,true,false,false
+Karnataka,vijayanagara,false,true,false
+Karnataka,vijayapur,true,false,false
+Karnataka,yadgir,false,true,false
+Kerala,alappuzha,true,true,true
+Kerala,cannanore (kannur),true,false,false
+Kerala,ernakulam,true,true,true
+Kerala,idukki,true,true,true
+Kerala,kannur,true,true,true
+Kerala,kasaragod,true,false,false
+Kerala,kasargod,false,true,false
+Kerala,kollam,true,true,true
+Kerala,kottayam,true,false,false
+Kerala,kottyam,false,true,false
+Kerala,kozhikode,true,false,false
+Kerala,kozikod,false,true,false
+Kerala,malappuram,true,true,true
+Kerala,palakkad,true,true,true
+Kerala,pathanamthitta,true,false,false
+Kerala,pattanamittia,false,true,false
+Kerala,thiruvananthapuram,true,false,false
+Kerala,thiruvananthpuram,false,true,false
+Kerala,thrissur,true,false,false
+Kerala,trishur,false,true,false
+Kerala,wayanad,true,true,true
+Madhya Pradesh,agar-malwa,false,true,false
+Madhya Pradesh,alirajpur,false,true,false
+Madhya Pradesh,anuppur,false,true,false
+Madhya Pradesh,ashoknagar,false,true,false
+Madhya Pradesh,balaghat,false,true,false
+Madhya Pradesh,barwani,true,true,true
+Madhya Pradesh,betul,true,true,true
+Madhya Pradesh,bhind,true,true,true
+Madhya Pradesh,bhopal,false,true,false
+Madhya Pradesh,burhanpur,true,true,true
+Madhya Pradesh,chhatarpur,false,true,false
+Madhya Pradesh,chhindwara,false,true,false
+Madhya Pradesh,damoh,false,true,false
+Madhya Pradesh,datia,false,true,false
+Madhya Pradesh,dewas,true,true,true
+Madhya Pradesh,dhar,false,true,false
+Madhya Pradesh,dindori,false,true,false
+Madhya Pradesh,guna,true,true,true
+Madhya Pradesh,gwalior,false,true,false
+Madhya Pradesh,harda,false,true,false
+Madhya Pradesh,hoshangabad,true,false,false
+Madhya Pradesh,indore,true,true,true
+Madhya Pradesh,jabalpur,false,true,false
+Madhya Pradesh,jhabua,false,true,false
+Madhya Pradesh,katni,true,true,true
+Madhya Pradesh,khandwa,true,true,true
+Madhya Pradesh,khargone,true,true,true
+Madhya Pradesh,mandla,true,true,true
+Madhya Pradesh,mandsaur,false,true,false
+Madhya Pradesh,morena,true,true,true
+Madhya Pradesh,narmadapuram,false,true,false
+Madhya Pradesh,narshimapura,false,true,false
+Madhya Pradesh,narsinghpur,true,false,false
+Madhya Pradesh,nimach,true,true,true
+Madhya Pradesh,niwari,false,true,false
+Madhya Pradesh,panna,false,true,false
+Madhya Pradesh,raisen,false,true,false
+Madhya Pradesh,rajgarh,true,true,true
+Madhya Pradesh,ratlam,false,true,false
+Madhya Pradesh,rewa,false,true,false
+Madhya Pradesh,sagar,false,true,false
+Madhya Pradesh,satna,false,true,false
+Madhya Pradesh,sehore,true,true,true
+Madhya Pradesh,seoni,false,true,false
+Madhya Pradesh,shahdol,false,true,false
+Madhya Pradesh,shajapur,false,true,false
+Madhya Pradesh,sheopur,false,true,false
+Madhya Pradesh,shivpuri,true,true,true
+Madhya Pradesh,sidhi,false,true,false
+Madhya Pradesh,singrauli,false,true,false
+Madhya Pradesh,tikamgarh,false,true,false
+Madhya Pradesh,ujjain,false,true,false
+Madhya Pradesh,umaria,false,true,false
+Madhya Pradesh,videsha,false,true,false
+Maharashtra,ahmadnagar,false,true,false
+Maharashtra,ahmednagar,true,false,false
+Maharashtra,akola,true,true,true
+Maharashtra,amaravati,false,true,false
+Maharashtra,amravati,true,false,false
+Maharashtra,aurangabad,true,false,false
+Maharashtra,beed,true,false,false
+Maharashtra,bhandara,true,true,true
+Maharashtra,bid,false,true,false
+Maharashtra,buldhana,true,true,true
+Maharashtra,chandrapur,true,true,true
+Maharashtra,chhatrapati sambhajinagar,false,true,false
+Maharashtra,dharashiv,false,true,false
+Maharashtra,dhule,true,true,true
+Maharashtra,gadchiroli,true,true,true
+Maharashtra,gondia,true,false,false
+Maharashtra,gondiya,false,true,false
+Maharashtra,hingoli,true,true,true
+Maharashtra,jalgaon,true,true,true
+Maharashtra,jalna,true,true,true
+Maharashtra,kolhapur,true,true,true
+Maharashtra,latur,true,true,true
+Maharashtra,mumbai city,false,true,false
+Maharashtra,nagpur,true,true,true
+Maharashtra,nanded,true,true,true
+Maharashtra,nandurbar,true,true,true
+Maharashtra,nashik,true,false,false
+Maharashtra,nasik,false,true,false
+Maharashtra,osmanabad,true,false,false
+Maharashtra,osmanabad (maharashtra),true,false,false
+Maharashtra,palghar,true,true,true
+Maharashtra,parbhani,true,true,true
+Maharashtra,pune,true,true,true
+Maharashtra,raigad,true,true,true
+Maharashtra,ratnagiri,true,true,true
+Maharashtra,sangli,true,true,true
+Maharashtra,satara,true,true,true
+Maharashtra,sholapur,true,false,false
+Maharashtra,sindhudurg,true,true,true
+Maharashtra,solapur,false,true,false
+Maharashtra,suburban mumbai,false,true,false
+Maharashtra,thane,true,true,true
+Maharashtra,wardha,true,true,true
+Maharashtra,washim,true,true,true
+Maharashtra,yavatmal,false,true,false
+Manipur,bishnupur,false,true,false
+Manipur,chandel,false,true,false
+Manipur,churachandpur,true,true,true
+Manipur,east imphal west imphal,true,false,false
+Manipur,imphal east,true,true,true
+Manipur,imphal west,true,true,true
+Manipur,manipur,true,false,false
+Manipur,senapati,false,true,false
+Manipur,tamenglong,false,true,false
+Manipur,thoubal,false,true,false
+Manipur,ukhrul,false,true,false
+Meghalaya,east garo hills,true,true,true
+Meghalaya,east jaintia hills,false,true,false
+Meghalaya,east khasi hills,false,true,false
+Meghalaya,north garo hills,false,true,false
+Meghalaya,ri bhoi,false,true,false
+Meghalaya,south garo hills,false,true,false
+Meghalaya,south west garo hills,false,true,false
+Meghalaya,south west khasi hills,false,true,false
+Meghalaya,west garo hills,true,true,true
+Meghalaya,west jaintia hills,false,true,false
+Meghalaya,west khasi hills,false,true,false
+Mizoram,aizawl,true,true,true
+Mizoram,aizawl east,true,false,false
+Mizoram,aizawl west,true,false,false
+Mizoram,champhai,false,true,false
+Mizoram,kolasib,true,true,true
+Mizoram,lawngtlai,false,true,false
+Mizoram,lunglei,false,true,false
+Mizoram,mamit,false,true,false
+Mizoram,saiha,false,true,false
+Mizoram,serchhip,false,true,false
+Nagaland,dimapur,true,true,true
+Nagaland,kiphire,false,true,false
+Nagaland,kohima,true,true,true
+Nagaland,longleng,false,true,false
+Nagaland,mokokchung,true,true,true
+Nagaland,mon,false,true,false
+Nagaland,peren,false,true,false
+Nagaland,phek,false,true,false
+Nagaland,tuensang,false,true,false
+Nagaland,wokha,false,true,false
+Nagaland,zunheboto,false,true,false
+Odisha,anugul,false,true,false
+Odisha,balangir,false,true,false
+Odisha,baleshwar,false,true,false
+Odisha,baleswar,true,false,false
+Odisha,baragarh,false,true,false
+Odisha,bauda,false,true,false
+Odisha,bhadrak,false,true,false
+Odisha,cuttack,false,true,false
+Odisha,deogarh,false,true,false
+Odisha,dhenkanal,false,true,false
+Odisha,gajapathi,false,true,false
+Odisha,gajapati,true,false,false
+Odisha,ganjam,false,true,false
+Odisha,jagatsinghapur,false,true,false
+Odisha,jajapur,false,true,false
+Odisha,jharsuguda,false,true,false
+Odisha,kalahandi,false,true,false
+Odisha,kandhamal,false,true,false
+Odisha,kendraparha,false,true,false
+Odisha,kendujhar,false,true,false
+Odisha,khordha,false,true,false
+Odisha,koraput,false,true,false
+Odisha,malkangiri,false,true,false
+Odisha,mayurbhanj,false,true,false
+Odisha,nabarangapur,false,true,false
+Odisha,nayagarh,false,true,false
+Odisha,nuaparha,false,true,false
+Odisha,puri,false,true,false
+Odisha,rayagarha,false,true,false
+Odisha,sambalpur,false,true,false
+Odisha,subarnapur,false,true,false
+Odisha,sundargarh,false,true,false
+Punjab,amritsar,false,true,false
+Punjab,barnala,false,true,false
+Punjab,bathinda,false,true,false
+Punjab,faridkot,false,true,false
+Punjab,fatehgarh sahib,false,true,false
+Punjab,fazilka,false,true,false
+Punjab,firozpur,false,true,false
+Punjab,gurdaspur,false,true,false
+Punjab,hoshiarpur,false,true,false
+Punjab,jalandhar,false,true,false
+Punjab,kapurthala,false,true,false
+Punjab,ludhiana,false,true,false
+Punjab,mansa,false,true,false
+Punjab,moga,false,true,false
+Punjab,muktsar,false,true,false
+Punjab,pathankot,false,true,false
+Punjab,patiala,false,true,false
+Punjab,rupnagar,false,true,false
+Punjab,sangrur,false,true,false
+Punjab,sas nagar,false,true,false
+Punjab,sbs nagar,false,true,false
+Punjab,sri muktsar sahib,true,false,false
+Punjab,tarn taran,false,true,false
+Rajasthan,ajmer,true,true,true
+Rajasthan,alwar,true,true,true
+Rajasthan,banswara,false,true,false
+Rajasthan,banwara,true,false,false
+Rajasthan,baran,true,true,true
+Rajasthan,barmer,true,true,true
+Rajasthan,bharatpur,true,true,true
+Rajasthan,bhilwara,false,true,false
+Rajasthan,bikaner,true,true,true
+Rajasthan,bundi,false,true,false
+Rajasthan,chittaurgarh,false,true,false
+Rajasthan,churu,false,true,false
+Rajasthan,dausa,false,true,false
+Rajasthan,dholpur,true,true,true
+Rajasthan,dungarpur,false,true,false
+Rajasthan,ganganagar,true,true,true
+Rajasthan,hanumangarh,true,true,true
+Rajasthan,jaipur,false,true,false
+Rajasthan,jaiselmer,false,true,false
+Rajasthan,jalor,false,true,false
+Rajasthan,jhalawar,false,true,false
+Rajasthan,jhunjhunun,false,true,false
+Rajasthan,jodhpur,false,true,false
+Rajasthan,karauli,false,true,false
+Rajasthan,kota,true,true,true
+Rajasthan,nagaur,true,true,true
+Rajasthan,nagaur (rajasthan),true,false,false
+Rajasthan,pali,false,true,false
+Rajasthan,prataapgarh,false,true,false
+Rajasthan,rajsmand,false,true,false
+Rajasthan,sawai madhopur,true,false,false
+Rajasthan,sikar,false,true,false
+Rajasthan,sirohi,false,true,false
+Rajasthan,sri ganganagar,true,false,false
+Rajasthan,swaimadhopur,false,true,false
+Rajasthan,tonk,true,true,true
+Rajasthan,udaipur,false,true,false
+Sikkim,east sikkim,true,false,false
+Sikkim,pakyong,false,true,false
+Sikkim,singtam,true,false,false
+Sikkim,soreng,false,true,false
+Sikkim,south sikkim,true,false,false
+Tamil Nadu,ariyalur,true,true,true
+Tamil Nadu,chengalpattu,false,true,false
+Tamil Nadu,chennai,false,true,false
+Tamil Nadu,coimbatore,true,true,true
+Tamil Nadu,cuddalore,true,true,true
+Tamil Nadu,dharampuri,false,true,false
+Tamil Nadu,dharmapuri,true,false,false
+Tamil Nadu,dindigul,true,true,true
+Tamil Nadu,dindigul-palani,true,false,false
+Tamil Nadu,erode,true,true,true
+Tamil Nadu,kallakurichi,false,true,false
+Tamil Nadu,kancheepuram,true,false,false
+Tamil Nadu,kanchipuram,false,true,false
+Tamil Nadu,kanyakumari,true,true,true
+Tamil Nadu,karur,true,true,true
+Tamil Nadu,krishnagiri,true,true,true
+Tamil Nadu,madurai,true,true,true
+Tamil Nadu,mayiladuthurai,false,true,false
+Tamil Nadu,nagapattinam,true,true,true
+Tamil Nadu,nagercoil,true,false,false
+Tamil Nadu,namakkal,true,true,true
+Tamil Nadu,nilgiri,false,true,false
+Tamil Nadu,perambalur,true,true,true
+Tamil Nadu,pudukottai,true,true,true
+Tamil Nadu,ramanathapuram,true,true,true
+Tamil Nadu,ramanathapuram paramakudi,true,false,false
+Tamil Nadu,ramanathapuram ��������������������������������������������������������������������������������������������������������������������������������������������������������������������������������������������������������������������������������������������������� paramakudi,true,false,false
+Tamil Nadu,ramanathapuram- paramakudi,true,false,false
+Tamil Nadu,ramanathapuram-paramakudi,true,false,false
+Tamil Nadu,ranipet,false,true,false
+Tamil Nadu,salem,true,true,true
+Tamil Nadu,sivaganga,true,true,true
+Tamil Nadu,teni,false,true,false
+Tamil Nadu,tenkasi,true,true,true
+Tamil Nadu,thanjavur,true,true,true
+Tamil Nadu,theni,true,false,false
+Tamil Nadu,thiruvallur,true,false,false
+Tamil Nadu,thiruvannamalai,true,false,false
+Tamil Nadu,thiruvarur,true,true,true
+Tamil Nadu,thoothukudi,true,true,true
+Tamil Nadu,tiruchirapalli,true,false,false
+Tamil Nadu,tiruchirappalli,false,true,false
+Tamil Nadu,tirunelveli,true,true,true
+Tamil Nadu,tirunelveli sankarankovil,true,false,false
+Tamil Nadu,tirunelveli- sankarankovil,true,false,false
+Tamil Nadu,tirupattur,false,true,false
+Tamil Nadu,tiruppur,false,true,false
+Tamil Nadu,tiruvallur,true,true,true
+Tamil Nadu,tiruvannamalai,true,true,true
+Tamil Nadu,vellore,true,true,true
+Tamil Nadu,villupuram,true,true,true
+Tamil Nadu,viluppuram,true,false,false
+Tamil Nadu,virudhunagar,true,true,true
+Tamil Nadu,virudhunagar - sivakasi,true,false,false
+Tamil Nadu,virudhunagar sivakasi,true,false,false
+Tamil Nadu,virudhunagar- sivakasi,true,false,false
+Telangana,adilabad,false,true,false
+Telangana,b. kothagudem,false,true,false
+Telangana,hanumakonda,false,true,false
+Telangana,hyderabad,false,true,false
+Telangana,j. bhupalpally,false,true,false
+Telangana,jagtial,false,true,false
+Telangana,jangaon,false,true,false
+Telangana,jogulamba gadwal,false,true,false
+Telangana,kamareddy,false,true,false
+Telangana,karimnagar,true,true,true
+Telangana,khammam,true,true,true
+Telangana,kumaram bheem,false,true,false
+Telangana,m. malkajgiri,false,true,false
+Telangana,mahaboobnagar,true,false,false
+Telangana,mahabubabad,false,true,false
+Telangana,mahabubnagar,true,true,true
+Telangana,mahbubnagar,true,false,false
+Telangana,mancherial,false,true,false
+Telangana,medak,true,true,true
+Telangana,mulugu,false,true,false
+Telangana,nagarkurnool,false,true,false
+Telangana,nalgonda,true,true,true
+Telangana,narayanpet,false,true,false
+Telangana,nirmal,false,true,false
+Telangana,nizamabad,true,true,true
+Telangana,peddapalle,false,true,false
+Telangana,rajanna sircilla,true,true,true
+Telangana,rangareddy,false,true,false
+Telangana,sangareddy,true,true,true
+Telangana,siddipet,false,true,false
+Telangana,suryapet,true,true,true
+Telangana,vikarabad,false,true,false
+Telangana,wanaparthy,true,true,true
+Telangana,warangal,true,true,true
+Telangana,y. bhuvanagiri,false,true,false
+Tripura,dhalai,false,true,false
+Tripura,gomati,false,true,false
+Tripura,khowai,false,true,false
+Tripura,north tripura,false,true,false
+Tripura,sipahijala,false,true,false
+Tripura,south tripura,false,true,false
+Tripura,unakoti,false,true,false
+Tripura,west tripura,false,true,false
+Uttar Pradesh,agra,true,true,true
+Uttar Pradesh,aligarh,false,true,false
+Uttar Pradesh,ambedkarnagar,false,true,false
+Uttar Pradesh,amethi,false,true,false
+Uttar Pradesh,amroha,false,true,false
+Uttar Pradesh,auraiya,true,true,true
+Uttar Pradesh,ayodhya,false,true,false
+Uttar Pradesh,azamgarh,false,true,false
+Uttar Pradesh,badaun,true,true,true
+Uttar Pradesh,baghpat,false,true,false
+Uttar Pradesh,bahraich,false,true,false
+Uttar Pradesh,balarampur,false,true,false
+Uttar Pradesh,ballia,false,true,false
+Uttar Pradesh,banda,false,true,false
+Uttar Pradesh,barabanki,false,true,false
+Uttar Pradesh,bareilly,true,true,true
+Uttar Pradesh,basti,false,true,false
+Uttar Pradesh,bhadohi,false,true,false
+Uttar Pradesh,bijnor,false,true,false
+Uttar Pradesh,budaun,true,false,false
+Uttar Pradesh,bulandsahar,false,true,false
+Uttar Pradesh,chandauli,false,true,false
+Uttar Pradesh,chitrakoot,false,true,false
+Uttar Pradesh,deoria,false,true,false
+Uttar Pradesh,etah,false,true,false
+Uttar Pradesh,etawah,false,true,false
+Uttar Pradesh,farrukhabad,true,true,true
+Uttar Pradesh,fatehpur,true,true,true
+Uttar Pradesh,firozabad,true,true,true
+Uttar Pradesh,gautam buddha nagar,true,false,false
+Uttar Pradesh,gautambudhnagar,false,true,false
+Uttar Pradesh,gazipur,false,true,false
+Uttar Pradesh,ghaziabad,true,true,true
+Uttar Pradesh,ghazipur,true,false,false
+Uttar Pradesh,gonda,false,true,false
+Uttar Pradesh,gorakhpur,false,true,false
+Uttar Pradesh,hamirpur,false,true,false
+Uttar Pradesh,hapur,false,true,false
+Uttar Pradesh,hardoi,true,true,true
+Uttar Pradesh,hathras,false,true,false
+Uttar Pradesh,jalaun,true,true,true
+Uttar Pradesh,jaunpur,false,true,false
+Uttar Pradesh,jhansi,true,true,true
+Uttar Pradesh,kannauj,true,true,true
+Uttar Pradesh,kanpur,true,true,true
+Uttar Pradesh,kanpur dehat,false,true,false
+Uttar Pradesh,kanpur nagar,true,false,false
+Uttar Pradesh,kasganj,false,true,false
+Uttar Pradesh,kaushambi,false,true,false
+Uttar Pradesh,kheri,false,true,false
+Uttar Pradesh,kushinagar,false,true,false
+Uttar Pradesh,lalitpur,false,true,false
+Uttar Pradesh,lucknow,false,true,false
+Uttar Pradesh,maharajganj,false,true,false
+Uttar Pradesh,mahoba,false,true,false
+Uttar Pradesh,mainpuri,true,true,true
+Uttar Pradesh,mathura,true,true,true
+Uttar Pradesh,mau,false,true,false
+Uttar Pradesh,meerut,false,true,false
+Uttar Pradesh,mirzapur,false,true,false
+Uttar Pradesh,moradabad,false,true,false
+Uttar Pradesh,muzafarnagar,false,true,false
+Uttar Pradesh,muzaffarnagar,true,false,false
+Uttar Pradesh,pilhibhit,false,true,false
+Uttar Pradesh,pratapgarh,false,true,false
+Uttar Pradesh,prayagraj,false,true,false
+Uttar Pradesh,raibeareli,false,true,false
+Uttar Pradesh,rampur,false,true,false
+Uttar Pradesh,saharanpur,true,false,false
+Uttar Pradesh,sambhal,false,true,false
+Uttar Pradesh,santkabirnagar,false,true,false
+Uttar Pradesh,shahjahanpur,false,true,false
+Uttar Pradesh,shamli,true,true,true
+Uttar Pradesh,sharanpur,false,true,false
+Uttar Pradesh,shrawasti,false,true,false
+Uttar Pradesh,siddharthnagar,false,true,false
+Uttar Pradesh,sitapur,false,true,false
+Uttar Pradesh,sonbhadra,false,true,false
+Uttar Pradesh,sultanpur,false,true,false
+Uttar Pradesh,unnao,false,true,false
+Uttar Pradesh,varanasi,false,true,false
+Uttarakhand,almora,false,true,false
+Uttarakhand,bageshwar,false,true,false
+Uttarakhand,chamoli,false,true,false
+Uttarakhand,champawat,false,true,false
+Uttarakhand,dehradun,true,true,true
+Uttarakhand,haridwar,true,true,true
+Uttarakhand,nainital,true,false,false
+Uttarakhand,nanital,false,true,false
+Uttarakhand,pauri garhwal,true,true,true
+Uttarakhand,pithoragarh,false,true,false
+Uttarakhand,rudraprayag,true,true,true
+Uttarakhand,tehri,true,false,false
+Uttarakhand,tehri garwal,false,true,false
+Uttarakhand,udham singh nagar,true,true,true
+Uttarakhand,uttarkashi,false,true,false
+West Bengal,alipurduar,false,true,false
+West Bengal,bankura,true,true,true
+West Bengal,bardhaman,true,false,false
+West Bengal,birbhum,true,true,true
+West Bengal,dakshin dinajpur,true,true,true
+West Bengal,darjeeling,false,true,false
+West Bengal,"darjeeling, jalpaiguri",true,false,false
+West Bengal,eastmednipur,false,true,false
+West Bengal,haora,false,true,false
+West Bengal,hooghly,true,false,false
+West Bengal,howrah,true,false,false
+West Bengal,hugli,false,true,false
+West Bengal,jalpaiguri,true,true,true
+West Bengal,jhargram,false,true,false
+West Bengal,kalimpong,false,true,false
+West Bengal,kolkata,false,true,false
+West Bengal,malda,true,true,true
+West Bengal,murshidabad,true,false,false
+West Bengal,mursidabad,false,true,false
+West Bengal,nadia,true,true,true
+West Bengal,north 24 parganas,true,false,false
+West Bengal,north 24 pragana,false,true,false
+West Bengal,paschim medinipur,true,false,false
+West Bengal,pashchim medinipur,false,true,false
+West Bengal,purba medinipur,true,false,false
+West Bengal,purulia,true,false,false
+West Bengal,puruliya,false,true,false
+West Bengal,south 24 parganas,true,true,true
+West Bengal,uttar dinajpur,true,false,false
+West Bengal,uttar_dinajpur,false,true,false
+Andaman and Nicobar Islands,nicobar,false,true,false
+Andaman and Nicobar Islands,north and middle andaman,false,true,false
+Andaman and Nicobar Islands,south andaman,false,true,false
+Chandigarh,chandigarh,true,true,true
+Dadra and Nagar Haveli and Daman and Diu,dadar and nagar haveli,false,true,false
+Dadra and Nagar Haveli and Daman and Diu,dadra and nagar haveli,true,false,false
+Dadra and Nagar Haveli and Daman and Diu,daman,false,true,false
+Dadra and Nagar Haveli and Daman and Diu,daman and diu,true,false,false
+Dadra and Nagar Haveli and Daman and Diu,diu,true,true,true
+Delhi,central delhi,false,true,false
+Delhi,east delhi,false,true,false
+Delhi,new delhi,true,true,true
+Delhi,north delhi,true,true,true
+Delhi,north east delhi,false,true,false
+Delhi,north west delhi,false,true,false
+Delhi,south delhi,true,true,true
+Delhi,south east delhi,false,true,false
+Delhi,south west delhi,false,true,false
+Delhi,west delhi,false,true,false
+Jammu and Kashmir,anantnag,false,true,false
+Jammu and Kashmir,badgam,false,true,false
+Jammu and Kashmir,bandipore,false,true,false
+Jammu and Kashmir,baramula,false,true,false
+Jammu and Kashmir,doda,true,true,true
+Jammu and Kashmir,ganderwal,false,true,false
+Jammu and Kashmir,jammu,false,true,false
+Jammu and Kashmir,jammu and kashmir,true,false,false
+Jammu and Kashmir,kathua,false,true,false
+Jammu and Kashmir,kistwar,false,true,false
+Jammu and Kashmir,kulgam,false,true,false
+Jammu and Kashmir,kupwara,false,true,false
+Jammu and Kashmir,pulwama,false,true,false
+Jammu and Kashmir,punch,false,true,false
+Jammu and Kashmir,rajouri,false,true,false
+Jammu and Kashmir,ramban,false,true,false
+Jammu and Kashmir,riasi,false,true,false
+Jammu and Kashmir,samba,false,true,false
+Jammu and Kashmir,samba(jammu and kashmir),true,false,false
+Jammu and Kashmir,shopian,false,true,false
+Jammu and Kashmir,srinagar,false,true,false
+Jammu and Kashmir,udhampur,false,true,false
+Ladakh,kargil,false,true,false
+Ladakh,leh and ladakh,false,true,false
+Lakshadweep,kavaratti,true,false,false
+Lakshadweep,kavaratti island,true,false,false
+Lakshadweep,lakshadweep,true,true,true
+Lakshadweep,minicoy,true,false,false
+Puducherry,karaikal,true,true,true
+Puducherry,mahe,true,true,true
+Puducherry,puducherry,true,false,false
+Puducherry,puducherry and karaikal,true,false,false
+Puducherry,puduchery,false,true,false
+Puducherry,yanam,false,true,false

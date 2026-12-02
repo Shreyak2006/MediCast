@@ -43,7 +43,7 @@ The India dengue map, supply-plan cover estimates, and Calculator seasonality ch
 
 Inventory and per-case demand rates are stored per hospital in PostgreSQL and survive backend restarts. Adding/removing stock and saving rates call the API; there is no browser-local stock state. Stock changes and rate edits require an admin role, which the backend enforces.
 
-For the disease-first planning model, see [`project_context/pages_README.md`](../project_context/pages_README.md).
+For the disease-first planning model and the Dashboard, Inventory, and Calculator data flows, see [`project_context/pages_README.md`](../project_context/pages_README.md).
 
 ## Tailwind
 

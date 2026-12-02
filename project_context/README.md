@@ -6,9 +6,8 @@ This document explains how the data-processing pipeline works, how the backend w
 > with many medicines, per-disease rates in `medicine_demand_rates`, and a
 > disease-grouped `GET /api/supply-plan` response. Sections below that describe
 > `POST /api/calculate`, `services/index.py`, `yearly_sales`,
-> `UNITS_PER_CASE`, or `/api/inventory/cover` are historical. See
-> [`pages_README.md`](pages_README.md) and
-> [`calculator_README.md`](calculator_README.md) for the current contract.
+> `UNITS_PER_CASE`, or `/api/inventory/cover` are historical. See section 3 for
+> the current contract.
 
 ## 1. Repository overview
 
@@ -22,7 +21,7 @@ MediCast/
 
 The implementation record for Profile update history logs, the new Settings page, and dark mode lives in [`PLAN_update_history_settings_theme.md`](PLAN_update_history_settings_theme.md).
 
-For what the Dashboard, Calculator, and Inventory pages display and where each value comes from, see [`pages_README.md`](pages_README.md).
+For what the Dashboard, Inventory, and Calculator pages display and where each value comes from, see [`pages_README.md`](pages_README.md).
 
 For which states and districts the models actually cover, the tier rules, and how the counts are regenerated, see [`state_district_coverage_README.md`](state_district_coverage_README.md).
 
@@ -210,8 +209,7 @@ The backend is a FastAPI application under `backend/src/app/`. Authentication, o
 
 The current planning model is **one disease with many medicines**. A physical
 stock item such as ORS keeps one quantity and can have one demand rate per
-disease in `medicine_demand_rates`. See [`pages_README.md`](pages_README.md) for
-the full contract.
+disease in `medicine_demand_rates`. See section 3.7 for the full contract.
 
 ### 3.1 Structure
 

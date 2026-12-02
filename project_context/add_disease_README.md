@@ -2,7 +2,7 @@
 
 How to add a second disease (for example Tuberculosis) to the forecasting pipeline and backend. Read [`dataProcessing_README.md`](dataProcessing_README.md) first; this document assumes you know the three stages (prepare, train, publish).
 
-> **Status of this doc:** the pipeline steps are grounded in the data processing guide, and the backend section has been checked against the current code in `backend/src/app/`. For the current frontend pages, routes, and data sources (including PostgreSQL-backed inventory), see [`pages_README.md`](pages_README.md) and [`README.md`](README.md).
+> **Status of this doc:** the pipeline steps are grounded in the data processing guide, and the backend section has been checked against the current code in `backend/src/app/`. For the current architecture and data sources (including PostgreSQL-backed inventory), see [`README.md`](README.md).
 
 ---
 

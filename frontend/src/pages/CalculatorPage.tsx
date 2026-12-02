@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { getSupplyPlan } from '../api/inventory'
 import type { SupplyPlan } from '../api/inventory'
+import IndiaDengueMap from '../components/IndiaDengueMap'
 import SeasonalityChart from '../components/SeasonalityChart'
 import SupplyPlanTable from '../components/SupplyPlanTable'
 import {
@@ -305,7 +306,20 @@ function CalculatorPage() {
               <SupplyPlanTable diseases={[selectedDisease]} />
 
               {disease === 'dengue' && (
-                <SeasonalityChart state={organization?.state} disease="dengue" />
+                <div className="space-y-5">
+                  <SeasonalityChart
+                    state={organization?.state}
+                    disease="dengue"
+                    highlightMonth={monthKey}
+                    showMonthSelector={false}
+                  />
+                  <div className="rounded-md border border-line bg-surface p-5">
+                    <IndiaDengueMap
+                      month={selectedMonth}
+                      selectedState={organization?.state}
+                    />
+                  </div>
+                </div>
               )}
 
               <p className="text-[11px] leading-5 text-muted">

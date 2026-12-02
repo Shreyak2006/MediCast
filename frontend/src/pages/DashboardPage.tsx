@@ -1,270 +1,483 @@
-import { useEffect, useMemo, useState } from "react";
-import { getSupplyPlan } from "../api/inventory";
-import type { SupplyPlan } from "../api/inventory";
-import IndiaDengueMap from "../components/IndiaDengueMap";
-import SeasonalityChart from "../components/SeasonalityChart";
-import SupplyPlanTable from "../components/SupplyPlanTable";
-import { Notice, PageHeader, Panel, Select } from "../components/ui";
-import { useAuth } from "../context/useAuth";
-import { formatNumber } from "../lib/format";
+import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { getSupplyPlan } from '../api/inventory'
+import type { SupplyPlan, SupplyPlanMedicine } from '../api/inventory'
+import CoverStatus from '../components/CoverStatus'
+import PriorityList from '../components/PriorityList'
+import ReadinessBanner from '../components/ReadinessBanner'
+import type { ReadinessLevel, ReadinessStat } from '../components/ReadinessBanner'
+import SeasonalityChart from '../components/SeasonalityChart'
+import { Button, PageHeader, Panel, Select, StatusBadge } from '../components/ui'
+import { useAuth } from '../context/useAuth'
+import { getCoverInfoFromPlanMedicine } from '../lib/cover'
+import { diseaseLabel } from '../lib/demand'
+import { formatNumber } from '../lib/format'
 
-type MonthOption = { key: string; label: string; fullLabel: string };
+type MonthOption = { key: string; label: string; fullLabel: string }
 
 const MONTH_LABELS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+]
 
 const HORIZONS = [
-  { days: 15, label: "15 days" },
-  { days: 30, label: "30 days" },
-  { days: 60, label: "60 days" },
-  { days: 90, label: "90 days" },
-];
+  { days: 15, label: '15 days' },
+  { days: 30, label: '30 days' },
+  { days: 60, label: '60 days' },
+  { days: 90, label: '90 days' },
+]
 
 function getRecentMonths(count = 12): MonthOption[] {
-  const today = new Date();
-  const lastFullMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+  const today = new Date()
+  const lastFullMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1)
   return Array.from({ length: count }, (_, index) => {
     const date = new Date(
       lastFullMonth.getFullYear(),
       lastFullMonth.getMonth() - count + 1 + index,
       1,
-    );
-    const month = date.getMonth();
+    )
+    const month = date.getMonth()
     return {
-      key: `${date.getFullYear()}-${String(month + 1).padStart(2, "0")}`,
+      key: `${date.getFullYear()}-${String(month + 1).padStart(2, '0')}`,
       label: MONTH_LABELS[month],
       fullLabel: `${MONTH_LABELS[month]} ${date.getFullYear()}`,
-    };
-  });
+    }
+  })
 }
 
-function Metric({
-  label,
-  value,
-  note,
-  tone = "default",
-}: {
-  label: string;
-  value: string;
-  note: string;
-  tone?: "default" | "warning";
-}) {
+function countLabel(count: number, singular: string) {
+  return `${formatNumber(count)} ${count === 1 ? singular : `${singular}s`}`
+}
+
+function ViewAllLink() {
   return (
-    <div className="rounded-md border border-line bg-surface px-5 py-4">
-      <p className="record-label">{label}</p>
-      <p
-        className={`tabular-data mt-2 text-3xl font-semibold tracking-tight ${
-          tone === "warning" ? "text-signal-low" : "text-ink"
-        }`}
-      >
-        {value}
-      </p>
-      <p className="mt-1 text-xs text-muted">{note}</p>
+    <Link
+      to="/inventory"
+      className="rounded text-xs font-medium text-accent underline decoration-accent/30 underline-offset-4 transition-colors hover:decoration-accent focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none"
+    >
+      View all
+    </Link>
+  )
+}
+
+function DashboardSkeleton() {
+  return (
+    <div className="space-y-6" aria-busy="true" aria-live="polite">
+      <span className="sr-only">Loading supply briefing…</span>
+
+      <div className="rounded-md border border-line bg-surface p-5 shadow-panel sm:p-6">
+        <div className="h-4 w-32 animate-pulse rounded bg-paper motion-reduce:animate-none" />
+        <div className="mt-4 h-7 w-44 animate-pulse rounded bg-paper motion-reduce:animate-none" />
+        <div className="mt-2 h-4 w-full max-w-md animate-pulse rounded bg-paper motion-reduce:animate-none" />
+        <div className="mt-5 grid grid-cols-2 gap-4 border-t border-line pt-4 sm:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div key={index}>
+              <div className="h-3 w-16 animate-pulse rounded bg-paper motion-reduce:animate-none" />
+              <div className="mt-2 h-6 w-12 animate-pulse rounded bg-paper motion-reduce:animate-none" />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        {Array.from({ length: 2 }).map((_, panelIndex) => (
+          <div
+            key={panelIndex}
+            className="rounded-md border border-line bg-surface p-5 shadow-panel"
+          >
+            <div className="h-5 w-36 animate-pulse rounded bg-paper motion-reduce:animate-none" />
+            <div className="mt-5 space-y-4">
+              {Array.from({ length: 4 }).map((_, rowIndex) => (
+                <div key={rowIndex}>
+                  <div className="h-4 w-40 animate-pulse rounded bg-paper motion-reduce:animate-none" />
+                  <div className="mt-2 h-3 w-24 animate-pulse rounded bg-paper motion-reduce:animate-none" />
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
-  );
+  )
 }
 
 function DashboardPage() {
-  const { organization } = useAuth();
-  const [plan, setPlan] = useState<SupplyPlan | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState("");
+  const { organization } = useAuth()
+  const [plan, setPlan] = useState<SupplyPlan | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [retryCount, setRetryCount] = useState(0)
 
-  const months = useMemo(() => getRecentMonths(12), []);
-  const [monthKey, setMonthKey] = useState(months[months.length - 1].key);
-  const [horizonDays, setHorizonDays] = useState("30");
+  const months = useMemo(() => getRecentMonths(12), [])
+  const [monthKey, setMonthKey] = useState(months[months.length - 1].key)
+  const [horizonDays, setHorizonDays] = useState('30')
   const selectedMonth =
-    months.find((month) => month.key === monthKey) ?? months[months.length - 1];
+    months.find((month) => month.key === monthKey) ?? months[months.length - 1]
+  const horizonLabel =
+    HORIZONS.find((horizon) => String(horizon.days) === horizonDays)?.label ??
+    `${horizonDays} days`
 
   useEffect(() => {
-    let cancelled = false;
+    let cancelled = false
 
     async function loadPlan() {
-      setIsLoading(true);
-      setError("");
+      setIsLoading(true)
+      setError('')
       try {
         const data = await getSupplyPlan({
           month: monthKey,
           days: Number(horizonDays),
-        });
+        })
         if (!cancelled) {
-          setPlan(data);
+          setPlan(data)
         }
       } catch {
         if (!cancelled) {
-          setError("Could not load the supply plan. Please try again later.");
+          setError('Could not load the supply briefing. Please try again.')
         }
       } finally {
         if (!cancelled) {
-          setIsLoading(false);
+          setIsLoading(false)
         }
       }
     }
 
-    loadPlan();
+    loadPlan()
 
     return () => {
-      cancelled = true;
-    };
-  }, [monthKey, horizonDays]);
+      cancelled = true
+    }
+  }, [monthKey, horizonDays, retryCount])
 
-  const allItems = plan?.diseases.flatMap((disease) => disease.items) ?? [];
+  const medicines = plan?.medicines ?? []
   const availableDiseases =
-    plan?.diseases.filter((disease) => disease.expected_cases !== null) ?? [];
+    plan?.diseases.filter((disease) => disease.expected_cases !== null) ?? []
   const expectedCases = availableDiseases.reduce(
     (sum, disease) => sum + (disease.expected_cases ?? 0),
     0,
-  );
-  const belowTarget = allItems.filter((item) => (item.gap ?? 0) > 0).length;
-  const needsRate = allItems.filter(
-    (item) => item.status === "needs_rate",
-  ).length;
+  )
+  const shortMedicines = medicines.filter((item) => (item.gap ?? 0) > 0)
+  const criticalMedicines = medicines.filter((item) => item.status === 'critical')
+  const watchMedicines = medicines.filter((item) => item.status === 'watch')
+  const setupMedicines = medicines.filter(
+    (item) => item.has_unrated || item.has_no_forecast,
+  )
 
-  let expectedNote = "Model estimate for the selected horizon";
-  if (plan && plan.diseases.length > 0) {
+  const diseaseNames = plan?.diseases.map((disease) => diseaseLabel(disease.disease)) ?? []
+  let expectedNote = 'No forecast for this period'
+  if (availableDiseases.length > 0) {
     expectedNote =
-      availableDiseases.length === plan.diseases.length
-        ? "Dengue and cholera forecasts combined"
-        : `${availableDiseases.length} of ${plan.diseases.length} disease forecasts available`;
+      availableDiseases.length === plan?.diseases.length
+        ? `Model estimate for ${diseaseNames.join(' and ')}`
+        : `${availableDiseases.length} of ${plan?.diseases.length} forecasts available`
   }
+
+  let readinessLevel: ReadinessLevel = 'ready'
+  let readinessTitle = 'Ready'
+  let readinessSummary = ''
+
+  if (medicines.length === 0) {
+    readinessLevel = 'setup'
+    readinessTitle = 'No stock tracked'
+    readinessSummary =
+      'Add medicines in Inventory to build a supply plan for this horizon.'
+  } else if (criticalMedicines.length > 0) {
+    readinessLevel = 'risk'
+    readinessTitle = 'At risk'
+  } else if (setupMedicines.length > 0) {
+    readinessLevel = 'setup'
+    readinessTitle = 'Needs setup'
+  } else if (shortMedicines.length > 0 || watchMedicines.length > 0) {
+    readinessLevel = 'watch'
+    readinessTitle = 'Watch'
+  }
+
+  if (medicines.length > 0) {
+    const summaryParts: string[] = []
+
+    if (criticalMedicines.length > 0) {
+      summaryParts.push(
+        `${countLabel(criticalMedicines.length, 'medicine')} could run out within 14 days.`,
+      )
+    } else if (shortMedicines.length > 0) {
+      summaryParts.push(
+        `${formatNumber(shortMedicines.length)} of ${formatNumber(medicines.length)} medicines ${
+          shortMedicines.length === 1 ? 'falls' : 'fall'
+        } short of the ${horizonDays}-day target.`,
+      )
+    } else {
+      if (setupMedicines.length === 0) {
+        summaryParts.push(
+          medicines.length === 1
+            ? `The 1 planned medicine meets the ${horizonDays}-day target.`
+            : `All ${formatNumber(medicines.length)} planned medicines meet the ${horizonDays}-day target.`,
+        )
+      }
+    }
+
+    if (setupMedicines.length > 0) {
+      summaryParts.push(
+        `${countLabel(setupMedicines.length, 'medicine')} ${
+          setupMedicines.length === 1 ? 'needs' : 'need'
+        } a usage rate or forecast before ${
+          setupMedicines.length === 1 ? 'it' : 'they'
+        } can be estimated.`,
+      )
+    }
+
+    readinessSummary = summaryParts.join(' ')
+  }
+
+  const readinessStats: ReadinessStat[] = [
+    {
+      label: 'Forecast cases',
+      value:
+        availableDiseases.length > 0 ? formatNumber(expectedCases, 1) : '—',
+      note: expectedNote,
+    },
+    {
+      label: 'Short items',
+      value: formatNumber(shortMedicines.length),
+      note:
+        shortMedicines.length > 0
+          ? `Next ${formatNumber(Number(horizonDays))} days`
+          : 'All meet target',
+      tone: shortMedicines.length > 0 ? 'warning' : 'default',
+    },
+    {
+      label: 'Runout risk',
+      value: formatNumber(criticalMedicines.length),
+      note:
+        criticalMedicines.length > 0
+          ? 'Under 14 days of cover'
+          : 'No critical items',
+      tone: criticalMedicines.length > 0 ? 'danger' : 'default',
+    },
+    {
+      label: 'Setup gaps',
+      value: formatNumber(setupMedicines.length),
+      note:
+        setupMedicines.length > 0
+          ? 'Rate or forecast missing'
+          : 'All can be estimated',
+      tone: setupMedicines.length > 0 ? 'warning' : 'default',
+    },
+  ]
+
+  const restockItems = [...shortMedicines]
+    .sort((a, b) => {
+      const aDays = a.days_of_cover ?? Number.POSITIVE_INFINITY
+      const bDays = b.days_of_cover ?? Number.POSITIVE_INFINITY
+      if (aDays !== bDays) return aDays - bDays
+      return (b.gap ?? 0) - (a.gap ?? 0)
+    })
+    .slice(0, 5)
+    .map((item: SupplyPlanMedicine) => ({
+      key: item.medicine,
+      title: item.medicine,
+      subtitle: item.diseases.map(diseaseLabel).join(', ') || 'No disease linked',
+      meta: `+${formatNumber(item.gap ?? 0)}`,
+      unit: item.unit,
+      metaTone: 'warning' as const,
+      badge: (
+        <CoverStatus
+          info={getCoverInfoFromPlanMedicine(item)}
+          compact
+          showDetail={false}
+          label="days"
+        />
+      ),
+    }))
+
+  const setupItems = [...setupMedicines]
+    .sort(
+      (a, b) =>
+        Number(b.has_unrated) - Number(a.has_unrated) ||
+        a.medicine.localeCompare(b.medicine),
+    )
+    .slice(0, 5)
+    .map((item) => {
+      const reasons: string[] = []
+      if (item.has_unrated) reasons.push('needs a usage rate')
+      if (item.has_no_forecast) reasons.push('forecast unavailable')
+
+      return {
+        key: item.medicine,
+        title: item.medicine,
+        subtitle: `${
+          item.diseases.map(diseaseLabel).join(', ') || 'No disease linked'
+        } · ${reasons.join(' and ')}`,
+        badge: (
+          <StatusBadge tone="warning">
+            {item.has_unrated ? 'Set rate' : 'No forecast'}
+          </StatusBadge>
+        ),
+      }
+    })
+
+  const location = [organization?.district, organization?.state]
+    .filter(Boolean)
+    .join(', ')
+  const description = organization?.name
+    ? `Supply briefing for ${organization.name}${location ? `, ${location}` : ''}.`
+    : 'Expected cases and supply gaps for the selected month and planning horizon.'
 
   return (
     <section className="space-y-6">
       <PageHeader
         kicker="Operations overview"
         title="Dashboard"
-        description="Expected cases and the medicine gap for the selected month and planning horizon."
+        description={description}
         actions={
-          organization?.name ? (
-            <div className="rounded-md border border-line bg-surface px-4 py-3">
-              <p className="record-label">Organization</p>
-              <p className="mt-1 text-sm font-medium text-ink">
-                {organization.name}
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="block w-40">
+              <span className="mb-1.5 block text-xs font-medium text-muted">Month</span>
+              <Select
+                value={monthKey}
+                onChange={(event) => setMonthKey(event.target.value)}
+                className="tabular-data"
+              >
+                {months.map((month) => (
+                  <option key={month.key} value={month.key}>
+                    {month.fullLabel}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            <label className="block w-32">
+              <span className="mb-1.5 block text-xs font-medium text-muted">
+                Horizon
+              </span>
+              <Select
+                value={horizonDays}
+                onChange={(event) => setHorizonDays(event.target.value)}
+                className="tabular-data"
+              >
+                {HORIZONS.map((horizon) => (
+                  <option key={horizon.days} value={horizon.days}>
+                    {horizon.label}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            {isLoading && plan && (
+              <p className="pb-2.5 text-xs text-muted" aria-live="polite">
+                Refreshing…
               </p>
-            </div>
-          ) : undefined
+            )}
+          </div>
         }
       />
 
-      <div className="flex flex-wrap items-end gap-3 rounded-md border border-line bg-surface px-4 py-3">
-        <label className="block w-full sm:w-52">
-          <span className="mb-1.5 block text-sm font-medium text-ink">
-            Month
-          </span>
-          <Select
-            value={monthKey}
-            onChange={(event) => setMonthKey(event.target.value)}
-            className="tabular-data"
-          >
-            {months.map((month) => (
-              <option key={month.key} value={month.key}>
-                {month.fullLabel}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label className="block w-full sm:w-40">
-          <span className="mb-1.5 block text-sm font-medium text-ink">
-            Planning horizon
-          </span>
-          <Select
-            value={horizonDays}
-            onChange={(event) => setHorizonDays(event.target.value)}
-            className="tabular-data"
-          >
-            {HORIZONS.map((horizon) => (
-              <option key={horizon.days} value={horizon.days}>
-                {horizon.label}
-              </option>
-            ))}
-          </Select>
-        </label>
-      </div>
+      {isLoading && !plan && <DashboardSkeleton />}
 
-      {isLoading && (
-        <div className="rounded-md border border-line bg-surface px-5 py-8 text-sm text-muted">
-          Loading supply plan…
+      {!isLoading && error && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-danger-line bg-danger-bg px-4 py-3">
+          <p className="text-sm text-danger-ink" role="alert">
+            {error}
+          </p>
+          <Button
+            variant="secondary"
+            onClick={() => setRetryCount((count) => count + 1)}
+          >
+            Try again
+          </Button>
         </div>
       )}
 
-      {!isLoading && error && <Notice type="error">{error}</Notice>}
-
-      {!isLoading && !error && plan && (
+      {plan && (
         <>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Metric
-              label="Expected cases"
-              value={
-                availableDiseases.length > 0 ? formatNumber(expectedCases, 1) : "—"
-              }
-              note={expectedNote}
-            />
-            <Metric
-              label="Items below target"
-              value={formatNumber(belowTarget)}
-              note={`For the next ${horizonDays} days`}
-              tone={belowTarget > 0 ? "warning" : "default"}
-            />
-            <Metric
-              label="Items needing a rate"
-              value={formatNumber(needsRate)}
-              note="Set locally before they can be estimated"
-              tone={needsRate > 0 ? "warning" : "default"}
-            />
+          <ReadinessBanner
+            level={readinessLevel}
+            title={readinessTitle}
+            summary={readinessSummary}
+            stats={readinessStats}
+          />
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Panel
+              title="Restock priorities"
+              description={`Medicines with a gap in the ${horizonLabel} plan.`}
+              actions={<ViewAllLink />}
+            >
+              <PriorityList
+                items={restockItems}
+                emptyTitle="All planned medicines meet the target."
+                emptyBody="No restock action is needed for this horizon."
+              />
+            </Panel>
+
+            <Panel
+              title="Needs setup"
+              description="Medicines that cannot be estimated yet."
+              actions={<ViewAllLink />}
+            >
+              <PriorityList
+                items={setupItems}
+                emptyTitle="No setup gaps."
+                emptyBody="Every medicine has a usage rate and a forecast."
+              />
+            </Panel>
           </div>
 
-          <Panel
-            title="Supply plan"
-            description="Required units per medicine, compared with what is on hand. Each disease has its own item list."
-          >
-            <SupplyPlanTable
-              diseases={plan.diseases}
-              emptyMessage="No demand rates are configured for this hospital yet."
+          <section aria-labelledby="demand-outlook-heading" className="space-y-4">
+            <div>
+              <h2
+                id="demand-outlook-heading"
+                className="text-lg font-semibold tracking-tight text-ink"
+              >
+                Demand outlook
+              </h2>
+              <p className="mt-1 max-w-2xl text-sm text-muted">
+                Model estimates for {selectedMonth.fullLabel}. The seasonality chart
+                follows the month selected above.
+              </p>
+            </div>
+
+            {plan.diseases.length > 0 && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {plan.diseases.map((disease) => (
+                  <div
+                    key={disease.disease}
+                    className="rounded-md border border-line bg-surface px-4 py-3"
+                  >
+                    <p className="record-label">{diseaseLabel(disease.disease)}</p>
+                    <p className="tabular-data mt-1 text-xl font-semibold text-ink">
+                      {disease.expected_cases === null
+                        ? '—'
+                        : formatNumber(disease.expected_cases, 1)}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted">
+                      {disease.expected_cases === null
+                        ? disease.reason ?? 'Forecast unavailable'
+                        : 'expected cases'}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <SeasonalityChart
+              state={organization?.state}
+              disease="dengue"
+              highlightMonth={monthKey}
+              showMonthSelector={false}
             />
-          </Panel>
+          </section>
         </>
       )}
-
-      <section
-        aria-labelledby="demand-intelligence-heading"
-        className="space-y-4 border-t border-line pt-6"
-      >
-        <div>
-          <p className="text-xs font-medium text-accent">Planning signals</p>
-          <h2
-            id="demand-intelligence-heading"
-            className="mt-1 text-xl font-semibold tracking-tight text-ink"
-          >
-            Demand intelligence
-          </h2>
-          <p className="mt-1 max-w-2xl text-sm text-muted">
-            Model estimates from the trained seasonal models, not a surveillance
-            feed. The map follows the month selected above.
-          </p>
-        </div>
-
-        <div className="rounded-md border border-line bg-surface p-5">
-          <IndiaDengueMap
-            month={selectedMonth}
-            selectedState={organization?.state}
-          />
-        </div>
-        <SeasonalityChart state={organization?.state} disease="dengue" />
-      </section>
     </section>
-  );
+  )
 }
 
-export default DashboardPage;
+export default DashboardPage

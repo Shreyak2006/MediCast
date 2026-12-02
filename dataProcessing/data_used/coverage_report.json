@@ -1,0 +1,1294 @@
+{
+  "cholera": {
+    "by_tier": {
+      "A": [
+        "Assam",
+        "Karnataka"
+      ],
+      "B": [
+        "Chandigarh",
+        "Chhattisgarh",
+        "Dadra and Nagar Haveli and Daman and Diu",
+        "Delhi",
+        "Gujarat",
+        "Haryana",
+        "Kerala",
+        "Madhya Pradesh",
+        "Maharashtra",
+        "Odisha",
+        "Punjab",
+        "Rajasthan",
+        "Tamil Nadu",
+        "Telangana",
+        "West Bengal"
+      ],
+      "C": [
+        "Andhra Pradesh",
+        "Bihar",
+        "Goa",
+        "Himachal Pradesh",
+        "Jammu and Kashmir",
+        "Puducherry",
+        "Uttar Pradesh",
+        "Uttarakhand"
+      ],
+      "D": [
+        "Andaman and Nicobar Islands",
+        "Arunachal Pradesh",
+        "Jharkhand",
+        "Ladakh",
+        "Lakshadweep",
+        "Manipur",
+        "Meghalaya",
+        "Mizoram",
+        "Nagaland",
+        "Sikkim",
+        "Tripura"
+      ]
+    },
+    "modeled_states": 25,
+    "states": [
+      {
+        "display": "Andhra Pradesh",
+        "observed_state_months": 2,
+        "state": "andhra pradesh",
+        "status": "insufficient_history",
+        "supported_months": 0,
+        "tier": "C"
+      },
+      {
+        "display": "Arunachal Pradesh",
+        "observed_state_months": 0,
+        "state": "arunachal pradesh",
+        "status": "not_modeled",
+        "supported_months": 0,
+        "tier": "D"
+      },
+      {
+        "display": "Assam",
+        "observed_state_months": 29,
+        "state": "assam",
+        "status": "complete",
+        "supported_months": 8,
+        "tier": "A"
+      },
+      {
+        "display": "Bihar",
+        "observed_state_months": 2,
+        "state": "bihar",
+        "status": "insufficient_history",
+        "supported_months": 0,
+        "tier": "C"
+      },
+      {
+        "display": "Chhattisgarh",
+        "observed_state_months": 10,
+        "state": "chhattisgarh",
+        "status": "partial",
+        "supported_months": 3,
+        "tier": "B"
+      },
+      {
+        "display": "Goa",
+        "observed_state_months": 1,
+        "state": "goa",
+        "status": "insufficient_history",
+        "supported_months": 0,
+        "tier": "C"
+      },
+      {
+        "display": "Gujarat",
+        "observed_state_months": 40,
+        "state": "gujarat",
+        "status": "partial",
+        "supported_months": 7,
+        "tier": "B"
+      },
+      {
+        "display": "Haryana",
+        "observed_state_months": 16,
+        "state": "haryana",
+        "status": "partial",
+        "supported_months": 5,
+        "tier": "B"
+      },
+      {
+        "display": "Himachal Pradesh",
+        "observed_state_months": 1,
+        "state": "himachal pradesh",
+        "status": "insufficient_history",
+        "supported_months": 0,
+        "tier": "C"
+      },
+      {
+        "display": "Jharkhand",
+        "observed_state_months": 0,
+        "state": "jharkhand",
+        "status": "not_modeled",
+        "supported_months": 0,
+        "tier": "D"
+      },
+      {
+        "display": "Karnataka",
+        "observed_state_months": 62,
+        "state": "karnataka",
+        "status": "complete",
+        "supported_months": 12,
+        "tier": "A"
+      },
+      {
+        "display": "Kerala",
+        "observed_state_months": 12,
+        "state": "kerala",
+        "status": "partial",
+        "supported_months": 3,
+        "tier": "B"
+      },
+      {
+        "display": "Madhya Pradesh",
+        "observed_state_months": 14,
+        "state": "madhya pradesh",
+        "status": "partial",
+        "supported_months": 4,
+        "tier": "B"
+      },
+      {
+        "display": "Maharashtra",
+        "observed_state_months": 36,
+        "state": "maharashtra",
+        "status": "partial",
+        "supported_months": 9,
+        "tier": "B"
+      },
+      {
+        "display": "Manipur",
+        "observed_state_months": 0,
+        "state": "manipur",
+        "status": "not_modeled",
+        "supported_months": 0,
+        "tier": "D"
+      },
+      {
+        "display": "Meghalaya",
+        "observed_state_months": 0,
+        "state": "meghalaya",
+        "status": "not_modeled",
+        "supported_months": 0,
+        "tier": "D"
+      },
+      {
+        "display": "Mizoram",
+        "observed_state_months": 0,
+        "state": "mizoram",
+        "status": "not_modeled",
+        "supported_months": 0,
+        "tier": "D"
+      },
+      {
+        "display": "Nagaland",
+        "observed_state_months": 0,
+        "state": "nagaland",
+        "status": "not_modeled",
+        "supported_months": 0,
+        "tier": "D"
+      },
+      {
+        "display": "Odisha",
+        "observed_state_months": 14,
+        "state": "odisha",
+        "status": "partial",
+        "supported_months": 3,
+        "tier": "B"
+      },
+      {
+        "display": "Punjab",
+        "observed_state_months": 36,
+        "state": "punjab",
+        "status": "partial",
+        "supported_months": 6,
+        "tier": "B"
+      },
+      {
+        "display": "Rajasthan",
+        "observed_state_months": 11,
+        "state": "rajasthan",
+        "status": "partial",
+        "supported_months": 3,
+        "tier": "B"
+      },
+      {
+        "display": "Sikkim",
+        "observed_state_months": 0,
+        "state": "sikkim",
+        "status": "not_modeled",
+        "supported_months": 0,
+        "tier": "D"
+      },
+      {
+        "display": "Tamil Nadu",
+        "observed_state_months": 18,
+        "state": "tamil nadu",
+        "status": "partial",
+        "supported_months": 5,
+        "tier": "B"
+      },
+      {
+        "display": "Telangana",
+        "observed_state_months": 7,
+        "state": "telangana",
+        "status": "partial",
+        "supported_months": 1,
+        "tier": "B"
+      },
+      {
+        "display": "Tripura",
+        "observed_state_months": 0,
+        "state": "tripura",
+        "status": "not_modeled",
+        "supported_months": 0,
+        "tier": "D"
+      },
+      {
+        "display": "Uttar Pradesh",
+        "observed_state_months": 4,
+        "state": "uttar pradesh",
+        "status": "insufficient_history",
+        "supported_months": 0,
+        "tier": "C"
+      },
+      {
+        "display": "Uttarakhand",
+        "observed_state_months": 2,
+        "state": "uttarakhand",
+        "status": "insufficient_history",
+        "supported_months": 0,
+        "tier": "C"
+      },
+      {
+        "display": "West Bengal",
+        "observed_state_months": 49,
+        "state": "west bengal",
+        "status": "partial",
+        "supported_months": 8,
+        "tier": "B"
+      },
+      {
+        "display": "Andaman and Nicobar Islands",
+        "observed_state_months": 0,
+        "state": "andaman and nicobar islands",
+        "status": "not_modeled",
+        "supported_months": 0,
+        "tier": "D"
+      },
+      {
+        "display": "Chandigarh",
+        "observed_state_months": 8,
+        "state": "chandigarh",
+        "status": "partial",
+        "supported_months": 2,
+        "tier": "B"
+      },
+      {
+        "display": "Dadra and Nagar Haveli and Daman and Diu",
+        "observed_state_months": 5,
+        "state": "dadra and nagar haveli and daman and diu",
+        "status": "partial",
+        "supported_months": 1,
+        "tier": "B"
+      },
+      {
+        "display": "Delhi",
+        "observed_state_months": 6,
+        "state": "delhi",
+        "status": "partial",
+        "supported_months": 2,
+        "tier": "B"
+      },
+      {
+        "display": "Jammu and Kashmir",
+        "observed_state_months": 3,
+        "state": "jammu and kashmir",
+        "status": "insufficient_history",
+        "supported_months": 1,
+        "tier": "C"
+      },
+      {
+        "display": "Ladakh",
+        "observed_state_months": 0,
+        "state": "ladakh",
+        "status": "not_modeled",
+        "supported_months": 0,
+        "tier": "D"
+      },
+      {
+        "display": "Lakshadweep",
+        "observed_state_months": 0,
+        "state": "lakshadweep",
+        "status": "not_modeled",
+        "supported_months": 0,
+        "tier": "D"
+      },
+      {
+        "display": "Puducherry",
+        "observed_state_months": 3,
+        "state": "puducherry",
+        "status": "insufficient_history",
+        "supported_months": 0,
+        "tier": "C"
+      }
+    ],
+    "states_total": 36,
+    "thresholds": {
+      "min_monthly_observations": 2,
+      "min_total_observed_state_months": 5
+    }
+  },
+  "dengue": {
+    "by_tier": {
+      "A": [
+        "Karnataka",
+        "Kerala",
+        "Maharashtra",
+        "Tamil Nadu"
+      ],
+      "B": [
+        "Andhra Pradesh",
+        "Assam",
+        "Bihar",
+        "Jharkhand",
+        "Madhya Pradesh",
+        "Rajasthan",
+        "Telangana",
+        "West Bengal"
+      ],
+      "C": [
+        "Arunachal Pradesh",
+        "Chandigarh",
+        "Chhattisgarh",
+        "Dadra and Nagar Haveli and Daman and Diu",
+        "Delhi",
+        "Goa",
+        "Gujarat",
+        "Haryana",
+        "Himachal Pradesh",
+        "Jammu and Kashmir",
+        "Manipur",
+        "Meghalaya",
+        "Mizoram",
+        "Nagaland",
+        "Odisha",
+        "Puducherry",
+        "Punjab",
+        "Sikkim",
+        "Uttar Pradesh",
+        "Uttarakhand"
+      ],
+      "D": [
+        "Andaman and Nicobar Islands",
+        "Ladakh",
+        "Lakshadweep",
+        "Tripura"
+      ]
+    },
+    "modeled_states": 32,
+    "overall_errors": {
+      "mae_cases": 146.24528820681275,
+      "mae_log": 1.2573207889002607
+    },
+    "possible_cells": 384,
+    "seasonal_cells": 197,
+    "states": [
+      {
+        "display": "Andhra Pradesh",
+        "in_model": true,
+        "median_support": 2,
+        "modeled_months": 7,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "andhra pradesh",
+        "supported_months": 5,
+        "test_mae_cases": null,
+        "test_mae_log": null,
+        "test_rows": 0,
+        "tier": "B",
+        "train_rows": 15
+      },
+      {
+        "display": "Arunachal Pradesh",
+        "in_model": true,
+        "median_support": 2,
+        "modeled_months": 5,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "arunachal pradesh",
+        "supported_months": 4,
+        "test_mae_cases": null,
+        "test_mae_log": null,
+        "test_rows": 0,
+        "tier": "C",
+        "train_rows": 9
+      },
+      {
+        "display": "Assam",
+        "in_model": true,
+        "median_support": 3,
+        "modeled_months": 7,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "assam",
+        "supported_months": 6,
+        "test_mae_cases": 26.473412283551166,
+        "test_mae_log": 2.4551189103047713,
+        "test_rows": 2,
+        "tier": "B",
+        "train_rows": 20
+      },
+      {
+        "display": "Bihar",
+        "in_model": true,
+        "median_support": 3.0,
+        "modeled_months": 6,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "bihar",
+        "supported_months": 6,
+        "test_mae_cases": null,
+        "test_mae_log": null,
+        "test_rows": 0,
+        "tier": "B",
+        "train_rows": 19
+      },
+      {
+        "display": "Chhattisgarh",
+        "in_model": true,
+        "median_support": 1,
+        "modeled_months": 7,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "chhattisgarh",
+        "supported_months": 3,
+        "test_mae_cases": null,
+        "test_mae_log": null,
+        "test_rows": 0,
+        "tier": "C",
+        "train_rows": 18
+      },
+      {
+        "display": "Goa",
+        "in_model": true,
+        "median_support": 1,
+        "modeled_months": 7,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "goa",
+        "supported_months": 1,
+        "test_mae_cases": null,
+        "test_mae_log": null,
+        "test_rows": 0,
+        "tier": "C",
+        "train_rows": 8
+      },
+      {
+        "display": "Gujarat",
+        "in_model": true,
+        "median_support": 1,
+        "modeled_months": 9,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "gujarat",
+        "supported_months": 2,
+        "test_mae_cases": 62.885206092794434,
+        "test_mae_log": 2.608380220524185,
+        "test_rows": 1,
+        "tier": "C",
+        "train_rows": 11
+      },
+      {
+        "display": "Haryana",
+        "in_model": true,
+        "median_support": 2.0,
+        "modeled_months": 2,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "haryana",
+        "supported_months": 2,
+        "test_mae_cases": 42.00336210592963,
+        "test_mae_log": 1.1314563375358362,
+        "test_rows": 1,
+        "tier": "C",
+        "train_rows": 4
+      },
+      {
+        "display": "Himachal Pradesh",
+        "in_model": true,
+        "median_support": 1,
+        "modeled_months": 5,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "himachal pradesh",
+        "supported_months": 1,
+        "test_mae_cases": 306.4161871719221,
+        "test_mae_log": 2.2777541618415893,
+        "test_rows": 1,
+        "tier": "C",
+        "train_rows": 6
+      },
+      {
+        "display": "Jharkhand",
+        "in_model": true,
+        "median_support": 2,
+        "modeled_months": 7,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "jharkhand",
+        "supported_months": 5,
+        "test_mae_cases": 58.27774461058711,
+        "test_mae_log": 2.5380957689645127,
+        "test_rows": 1,
+        "tier": "B",
+        "train_rows": 18
+      },
+      {
+        "display": "Karnataka",
+        "in_model": true,
+        "median_support": 6.0,
+        "modeled_months": 12,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "karnataka",
+        "supported_months": 12,
+        "test_mae_cases": 32.799709864434895,
+        "test_mae_log": 1.110642322071112,
+        "test_rows": 10,
+        "tier": "A",
+        "train_rows": 74
+      },
+      {
+        "display": "Kerala",
+        "in_model": true,
+        "median_support": 3,
+        "modeled_months": 11,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "kerala",
+        "supported_months": 8,
+        "test_mae_cases": 51.58298993795414,
+        "test_mae_log": 0.5936480380614779,
+        "test_rows": 13,
+        "tier": "A",
+        "train_rows": 45
+      },
+      {
+        "display": "Madhya Pradesh",
+        "in_model": true,
+        "median_support": 2.5,
+        "modeled_months": 10,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "madhya pradesh",
+        "supported_months": 7,
+        "test_mae_cases": 19.645046225197486,
+        "test_mae_log": 0.667688244942702,
+        "test_rows": 2,
+        "tier": "B",
+        "train_rows": 25
+      },
+      {
+        "display": "Maharashtra",
+        "in_model": true,
+        "median_support": 8.0,
+        "modeled_months": 12,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "maharashtra",
+        "supported_months": 12,
+        "test_mae_cases": 52.66889449165544,
+        "test_mae_log": 1.4878462945421276,
+        "test_rows": 19,
+        "tier": "A",
+        "train_rows": 91
+      },
+      {
+        "display": "Manipur",
+        "in_model": true,
+        "median_support": 1.0,
+        "modeled_months": 6,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "manipur",
+        "supported_months": 1,
+        "test_mae_cases": null,
+        "test_mae_log": null,
+        "test_rows": 0,
+        "tier": "C",
+        "train_rows": 9
+      },
+      {
+        "display": "Meghalaya",
+        "in_model": true,
+        "median_support": 1.0,
+        "modeled_months": 2,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "meghalaya",
+        "supported_months": 0,
+        "test_mae_cases": 59.02819252857638,
+        "test_mae_log": 2.757287765626769,
+        "test_rows": 1,
+        "tier": "C",
+        "train_rows": 2
+      },
+      {
+        "display": "Mizoram",
+        "in_model": true,
+        "median_support": 1.0,
+        "modeled_months": 4,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "mizoram",
+        "supported_months": 1,
+        "test_mae_cases": 22.070670297952354,
+        "test_mae_log": 0.8321587211971591,
+        "test_rows": 1,
+        "tier": "C",
+        "train_rows": 5
+      },
+      {
+        "display": "Nagaland",
+        "in_model": true,
+        "median_support": 1.0,
+        "modeled_months": 4,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "nagaland",
+        "supported_months": 1,
+        "test_mae_cases": null,
+        "test_mae_log": null,
+        "test_rows": 0,
+        "tier": "C",
+        "train_rows": 6
+      },
+      {
+        "display": "Odisha",
+        "in_model": true,
+        "median_support": 1.0,
+        "modeled_months": 2,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "odisha",
+        "supported_months": 0,
+        "test_mae_cases": null,
+        "test_mae_log": null,
+        "test_rows": 0,
+        "tier": "C",
+        "train_rows": 2
+      },
+      {
+        "display": "Punjab",
+        "in_model": true,
+        "median_support": 1,
+        "modeled_months": 1,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "punjab",
+        "supported_months": 0,
+        "test_mae_cases": null,
+        "test_mae_log": null,
+        "test_rows": 0,
+        "tier": "C",
+        "train_rows": 1
+      },
+      {
+        "display": "Rajasthan",
+        "in_model": true,
+        "median_support": 2,
+        "modeled_months": 7,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "rajasthan",
+        "supported_months": 4,
+        "test_mae_cases": null,
+        "test_mae_log": null,
+        "test_rows": 0,
+        "tier": "B",
+        "train_rows": 17
+      },
+      {
+        "display": "Sikkim",
+        "in_model": true,
+        "median_support": 1.0,
+        "modeled_months": 4,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "sikkim",
+        "supported_months": 0,
+        "test_mae_cases": null,
+        "test_mae_log": null,
+        "test_rows": 0,
+        "tier": "C",
+        "train_rows": 4
+      },
+      {
+        "display": "Tamil Nadu",
+        "in_model": true,
+        "median_support": 7.5,
+        "modeled_months": 12,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "tamil nadu",
+        "supported_months": 12,
+        "test_mae_cases": 22.346379619448335,
+        "test_mae_log": 0.7605453936858934,
+        "test_rows": 11,
+        "tier": "A",
+        "train_rows": 84
+      },
+      {
+        "display": "Telangana",
+        "in_model": true,
+        "median_support": 2.0,
+        "modeled_months": 10,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "telangana",
+        "supported_months": 5,
+        "test_mae_cases": 162.55408327360428,
+        "test_mae_log": 1.6522454526598316,
+        "test_rows": 4,
+        "tier": "B",
+        "train_rows": 27
+      },
+      {
+        "display": "Tripura",
+        "in_model": false,
+        "median_support": null,
+        "modeled_months": 0,
+        "rain_complete_months": 0,
+        "rain_months": 0,
+        "state": "tripura",
+        "supported_months": 0,
+        "test_mae_cases": null,
+        "test_mae_log": null,
+        "test_rows": 0,
+        "tier": "D",
+        "train_rows": 0
+      },
+      {
+        "display": "Uttar Pradesh",
+        "in_model": true,
+        "median_support": 3,
+        "modeled_months": 5,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "uttar pradesh",
+        "supported_months": 3,
+        "test_mae_cases": 1009.3069589373473,
+        "test_mae_log": 2.09212148123436,
+        "test_rows": 7,
+        "tier": "C",
+        "train_rows": 14
+      },
+      {
+        "display": "Uttarakhand",
+        "in_model": true,
+        "median_support": 2.5,
+        "modeled_months": 4,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "uttarakhand",
+        "supported_months": 3,
+        "test_mae_cases": 150.22837521799536,
+        "test_mae_log": 2.02777636070943,
+        "test_rows": 1,
+        "tier": "C",
+        "train_rows": 10
+      },
+      {
+        "display": "West Bengal",
+        "in_model": true,
+        "median_support": 2.5,
+        "modeled_months": 10,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "west bengal",
+        "supported_months": 6,
+        "test_mae_cases": 388.1120717551565,
+        "test_mae_log": 0.8803479873911902,
+        "test_rows": 3,
+        "tier": "B",
+        "train_rows": 39
+      },
+      {
+        "display": "Andaman and Nicobar Islands",
+        "in_model": false,
+        "median_support": null,
+        "modeled_months": 0,
+        "rain_complete_months": 0,
+        "rain_months": 0,
+        "state": "andaman and nicobar islands",
+        "supported_months": 0,
+        "test_mae_cases": null,
+        "test_mae_log": null,
+        "test_rows": 0,
+        "tier": "D",
+        "train_rows": 0
+      },
+      {
+        "display": "Chandigarh",
+        "in_model": true,
+        "median_support": 3,
+        "modeled_months": 3,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "chandigarh",
+        "supported_months": 3,
+        "test_mae_cases": 15.931659021272363,
+        "test_mae_log": 0.7900771433408129,
+        "test_rows": 2,
+        "tier": "C",
+        "train_rows": 9
+      },
+      {
+        "display": "Dadra and Nagar Haveli and Daman and Diu",
+        "in_model": true,
+        "median_support": 2.0,
+        "modeled_months": 2,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "dadra and nagar haveli and daman and diu",
+        "supported_months": 2,
+        "test_mae_cases": null,
+        "test_mae_log": null,
+        "test_rows": 0,
+        "tier": "C",
+        "train_rows": 4
+      },
+      {
+        "display": "Delhi",
+        "in_model": true,
+        "median_support": 1,
+        "modeled_months": 5,
+        "rain_complete_months": 0,
+        "rain_months": 0,
+        "state": "delhi",
+        "supported_months": 1,
+        "test_mae_cases": null,
+        "test_mae_log": null,
+        "test_rows": 0,
+        "tier": "C",
+        "train_rows": 6
+      },
+      {
+        "display": "Jammu and Kashmir",
+        "in_model": true,
+        "median_support": 1.5,
+        "modeled_months": 2,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "jammu and kashmir",
+        "supported_months": 1,
+        "test_mae_cases": null,
+        "test_mae_log": null,
+        "test_rows": 0,
+        "tier": "C",
+        "train_rows": 3
+      },
+      {
+        "display": "Ladakh",
+        "in_model": false,
+        "median_support": null,
+        "modeled_months": 0,
+        "rain_complete_months": 0,
+        "rain_months": 0,
+        "state": "ladakh",
+        "supported_months": 0,
+        "test_mae_cases": null,
+        "test_mae_log": null,
+        "test_rows": 0,
+        "tier": "D",
+        "train_rows": 0
+      },
+      {
+        "display": "Lakshadweep",
+        "in_model": false,
+        "median_support": null,
+        "modeled_months": 0,
+        "rain_complete_months": 0,
+        "rain_months": 0,
+        "state": "lakshadweep",
+        "supported_months": 0,
+        "test_mae_cases": null,
+        "test_mae_log": null,
+        "test_rows": 0,
+        "tier": "D",
+        "train_rows": 0
+      },
+      {
+        "display": "Puducherry",
+        "in_model": true,
+        "median_support": 1,
+        "modeled_months": 7,
+        "rain_complete_months": 1,
+        "rain_months": 4,
+        "state": "puducherry",
+        "supported_months": 2,
+        "test_mae_cases": 21.153629979195486,
+        "test_mae_log": 0.873911986218157,
+        "test_rows": 2,
+        "tier": "C",
+        "train_rows": 13
+      }
+    ],
+    "states_total": 36,
+    "test_rows": 82,
+    "train_rows": 618
+  },
+  "districts": {
+    "both": 227,
+    "dengue_districts": 335,
+    "predicted_districts": 0,
+    "rain_districts": 728,
+    "states": [
+      {
+        "both": 5,
+        "dengue_districts": 8,
+        "display": "Andhra Pradesh",
+        "rain_districts": 26,
+        "state": "andhra pradesh"
+      },
+      {
+        "both": 4,
+        "dengue_districts": 5,
+        "display": "Arunachal Pradesh",
+        "rain_districts": 16,
+        "state": "arunachal pradesh"
+      },
+      {
+        "both": 11,
+        "dengue_districts": 14,
+        "display": "Assam",
+        "rain_districts": 33,
+        "state": "assam"
+      },
+      {
+        "both": 14,
+        "dengue_districts": 15,
+        "display": "Bihar",
+        "rain_districts": 38,
+        "state": "bihar"
+      },
+      {
+        "both": 6,
+        "dengue_districts": 7,
+        "display": "Chhattisgarh",
+        "rain_districts": 32,
+        "state": "chhattisgarh"
+      },
+      {
+        "both": 2,
+        "dengue_districts": 2,
+        "display": "Goa",
+        "rain_districts": 2,
+        "state": "goa"
+      },
+      {
+        "both": 6,
+        "dengue_districts": 8,
+        "display": "Gujarat",
+        "rain_districts": 33,
+        "state": "gujarat"
+      },
+      {
+        "both": 4,
+        "dengue_districts": 4,
+        "display": "Haryana",
+        "rain_districts": 22,
+        "state": "haryana"
+      },
+      {
+        "both": 1,
+        "dengue_districts": 2,
+        "display": "Himachal Pradesh",
+        "rain_districts": 12,
+        "state": "himachal pradesh"
+      },
+      {
+        "both": 9,
+        "dengue_districts": 10,
+        "display": "Jharkhand",
+        "rain_districts": 24,
+        "state": "jharkhand"
+      },
+      {
+        "both": 20,
+        "dengue_districts": 36,
+        "display": "Karnataka",
+        "rain_districts": 31,
+        "state": "karnataka"
+      },
+      {
+        "both": 8,
+        "dengue_districts": 15,
+        "display": "Kerala",
+        "rain_districts": 14,
+        "state": "kerala"
+      },
+      {
+        "both": 16,
+        "dengue_districts": 18,
+        "display": "Madhya Pradesh",
+        "rain_districts": 52,
+        "state": "madhya pradesh"
+      },
+      {
+        "both": 25,
+        "dengue_districts": 34,
+        "display": "Maharashtra",
+        "rain_districts": 36,
+        "state": "maharashtra"
+      },
+      {
+        "both": 3,
+        "dengue_districts": 5,
+        "display": "Manipur",
+        "rain_districts": 9,
+        "state": "manipur"
+      },
+      {
+        "both": 2,
+        "dengue_districts": 2,
+        "display": "Meghalaya",
+        "rain_districts": 11,
+        "state": "meghalaya"
+      },
+      {
+        "both": 2,
+        "dengue_districts": 4,
+        "display": "Mizoram",
+        "rain_districts": 8,
+        "state": "mizoram"
+      },
+      {
+        "both": 3,
+        "dengue_districts": 3,
+        "display": "Nagaland",
+        "rain_districts": 11,
+        "state": "nagaland"
+      },
+      {
+        "both": 0,
+        "dengue_districts": 2,
+        "display": "Odisha",
+        "rain_districts": 30,
+        "state": "odisha"
+      },
+      {
+        "both": 0,
+        "dengue_districts": 1,
+        "display": "Punjab",
+        "rain_districts": 22,
+        "state": "punjab"
+      },
+      {
+        "both": 12,
+        "dengue_districts": 16,
+        "display": "Rajasthan",
+        "rain_districts": 33,
+        "state": "rajasthan"
+      },
+      {
+        "both": 0,
+        "dengue_districts": 3,
+        "display": "Sikkim",
+        "rain_districts": 2,
+        "state": "sikkim"
+      },
+      {
+        "both": 26,
+        "dengue_districts": 44,
+        "display": "Tamil Nadu",
+        "rain_districts": 38,
+        "state": "tamil nadu"
+      },
+      {
+        "both": 11,
+        "dengue_districts": 13,
+        "display": "Telangana",
+        "rain_districts": 33,
+        "state": "telangana"
+      },
+      {
+        "both": 0,
+        "dengue_districts": 0,
+        "display": "Tripura",
+        "rain_districts": 8,
+        "state": "tripura"
+      },
+      {
+        "both": 16,
+        "dengue_districts": 22,
+        "display": "Uttar Pradesh",
+        "rain_districts": 75,
+        "state": "uttar pradesh"
+      },
+      {
+        "both": 5,
+        "dengue_districts": 7,
+        "display": "Uttarakhand",
+        "rain_districts": 13,
+        "state": "uttarakhand"
+      },
+      {
+        "both": 7,
+        "dengue_districts": 17,
+        "display": "West Bengal",
+        "rain_districts": 20,
+        "state": "west bengal"
+      },
+      {
+        "both": 0,
+        "dengue_districts": 0,
+        "display": "Andaman and Nicobar Islands",
+        "rain_districts": 3,
+        "state": "andaman and nicobar islands"
+      },
+      {
+        "both": 1,
+        "dengue_districts": 1,
+        "display": "Chandigarh",
+        "rain_districts": 1,
+        "state": "chandigarh"
+      },
+      {
+        "both": 1,
+        "dengue_districts": 3,
+        "display": "Dadra and Nagar Haveli and Daman and Diu",
+        "rain_districts": 3,
+        "state": "dadra and nagar haveli and daman and diu"
+      },
+      {
+        "both": 3,
+        "dengue_districts": 3,
+        "display": "Delhi",
+        "rain_districts": 10,
+        "state": "delhi"
+      },
+      {
+        "both": 1,
+        "dengue_districts": 3,
+        "display": "Jammu and Kashmir",
+        "rain_districts": 20,
+        "state": "jammu and kashmir"
+      },
+      {
+        "both": 0,
+        "dengue_districts": 0,
+        "display": "Ladakh",
+        "rain_districts": 2,
+        "state": "ladakh"
+      },
+      {
+        "both": 1,
+        "dengue_districts": 4,
+        "display": "Lakshadweep",
+        "rain_districts": 1,
+        "state": "lakshadweep"
+      },
+      {
+        "both": 2,
+        "dengue_districts": 4,
+        "display": "Puducherry",
+        "rain_districts": 4,
+        "state": "puducherry"
+      }
+    ]
+  },
+  "rain": {
+    "complete_by_month": {
+      "2026-08": 0,
+      "2026-09": 38,
+      "2026-10": 0,
+      "2026-11": 0
+    },
+    "duplicate_spellings": [
+      {
+        "spellings": [
+          "chhatisgarh",
+          "chhattisgarh"
+        ],
+        "state": "Chhattisgarh"
+      },
+      {
+        "spellings": [
+          "tamil nadu",
+          "tamilnadu"
+        ],
+        "state": "Tamil Nadu"
+      }
+    ],
+    "raw_keys": [
+      "andaman and nicobar islands",
+      "andhra pradesh",
+      "arunachal pradesh",
+      "assam",
+      "bihar",
+      "chandigarh",
+      "chhatisgarh",
+      "chhattisgarh",
+      "goa",
+      "gujarat",
+      "haryana",
+      "himachal pradesh",
+      "jammu and kashmir",
+      "jharkhand",
+      "karnataka",
+      "kerala",
+      "ladakh",
+      "lakshadweep",
+      "madhya pradesh",
+      "maharashtra",
+      "manipur",
+      "meghalaya",
+      "mizoram",
+      "nagaland",
+      "nct of delhi",
+      "odisha",
+      "puducherry",
+      "punjab",
+      "rajasthan",
+      "sikkim",
+      "tamil nadu",
+      "tamilnadu",
+      "telangana",
+      "the dadra and nagar haveli and daman and diu",
+      "tripura",
+      "uttar pradesh",
+      "uttarakhand",
+      "west bengal"
+    ],
+    "runtime_missing_states": [
+      "Delhi"
+    ],
+    "runtime_reduced_states": [
+      {
+        "available_districts": 31,
+        "runtime_districts": 1,
+        "state": "Chhattisgarh"
+      }
+    ],
+    "total_by_month": {
+      "2026-08": 38,
+      "2026-09": 38,
+      "2026-10": 38,
+      "2026-11": 38
+    }
+  },
+  "thresholds": {
+    "min_years_per_month": 2,
+    "supported_min_supported_months": 4,
+    "supported_min_train_rows": 12,
+    "train_end_year": 2019,
+    "validated_max_mae_log": 1.5,
+    "validated_min_test_rows": 5
+  }
+}

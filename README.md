@@ -48,34 +48,18 @@ The backend will be available at `http://localhost:8000` by default. FastAPI doc
 
 The app entrypoint is defined in `pyproject.toml` as `app.main:app` (under `[tool.fastapi]`).
 
-### Neon development database
+### Database
 
-This repository is linked to the shared Neon project `soft-art-86345950`, branch `production`, in organization `org-patient-dream-55077860`. The `neon.ts` policy declares the Postgres service.
-
-If the global CLI install is not permitted on your machine, use `npx neon@latest` in place of `neon` below.
-
-```bash
-# One-time local sign-in
-npx neon@latest login
-
-# Link this checkout and pull the branch env vars into .env.local
-npx neon@latest link --org-id org-patient-dream-55077860 \
-  --project-id soft-art-86345950 --branch production -y
-npx neon@latest env pull
-```
-
-`neon env pull` writes `DATABASE_URL` (pooled, used by the running app) and `DATABASE_URL_UNPOOLED` (direct, for migrations) to the root `.env.local`. That file is git-ignored — never commit it. `backend/src/app/config.py` loads it automatically, so no `backend/.env` is needed.
-
-If you already have a pooled connection string, you can skip the login/link/env pull steps:
+The backend reads `DATABASE_URL` from the environment. `backend/src/app/config.py` also loads root `.env.local`, root `.env`, and `backend/.env` automatically; later files override earlier ones.
 
 ```bash
 cp .env.example .env.local
-# Edit .env.local and replace the placeholder with the connection string.
+# Edit .env.local and replace the placeholder with your Postgres connection string.
 ```
 
 Do not add quotes around the value. Do not commit `.env.local`.
 
-The `production` branch has migrations `001_init.sql` through `006_supply_demand.sql` applied. If you create a fresh Neon branch, apply every migration in order with `DATABASE_URL_UNPOOLED`, not the pooled URL.
+Migrations live in `backend/src/app/migrations/`. Apply them in order to a fresh database.
 
 From the repository root, build the frontend with:
 
@@ -119,5 +103,5 @@ MediCast/
 - The backend is configured with build system `uv_build` and module name `app`.
 - Authentication, organizations, join requests, update history, inventory, and per-disease demand rates are stored in PostgreSQL (see `backend/.env.example` for `DATABASE_URL`); case forecasts still use the JSON model artifacts copied from `dataProcessing/`.
 - `frontend/.env.example` contains `VITE_API_BASE_URL=http://localhost:8000`; override it in `frontend/.env` if the backend runs elsewhere. All frontend API calls go through `src/api/http.ts`, which attaches the bearer token and surfaces backend error messages. The backend reads the organization's state from PostgreSQL for state-month baselines and automatic rainfall lookup.
-- See `project_context/README.md` for architecture and backend/frontend behavior. For the Calculator data flow, see `project_context/calculator_README.md`. For what the Dashboard, Calculator, and Inventory pages display and where each value comes from, see `project_context/pages_README.md`. For an agent or teammate setting up a fresh checkout, follow `project_context/agent_setup_README.md`. For which states and districts the models actually cover, and how those counts are generated, see [`project_context/state_district_coverage_README.md`](project_context/state_district_coverage_README.md).
+- See `project_context/README.md` for architecture and backend/frontend behavior. For what the Dashboard, Inventory, and Calculator pages display and where each value comes from, see [`project_context/pages_README.md`](project_context/pages_README.md). For which states and districts the models actually cover, and how those counts are generated, see [`project_context/state_district_coverage_README.md`](project_context/state_district_coverage_README.md).
 
