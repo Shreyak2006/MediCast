@@ -1,80 +1,80 @@
-import { getMedicineUse, getRecentMonths } from '../data/demoAnalytics'
-import type { MonthOption } from '../data/demoAnalytics'
+import type { InventoryCoverItem } from '../api/inventory'
+import { formatNumber } from './format'
 
 export type CoverLevel = 'good' | 'watch' | 'critical' | 'unknown'
 
 export type CoverInfo = {
   level: CoverLevel
-  days: number
+  days: number | null
   title: string
   detail: string
   basis: string
-  targetUnits: number
-  neededUnits: number
-  surplusUnits: number
+  targetUnits: number | null
+  neededUnits: number | null
+  surplusUnits: number | null
+  reason?: string | null
 }
 
-const TARGET_DAYS = 30
+export const TARGET_DAYS = 30
 
-const months: MonthOption[] = getRecentMonths(12)
-const lastMonth = months[months.length - 1]
-
-function daysInMonth(monthKey: string) {
-  const [year, month] = monthKey.split('-').map(Number)
-  return new Date(year, month, 0).getDate()
+export function getCoverLevel(days: number | null | undefined): CoverLevel {
+  if (days === null || days === undefined || !Number.isFinite(days)) return 'unknown'
+  if (days >= 30) return 'good'
+  if (days >= 14) return 'watch'
+  return 'critical'
 }
 
-/**
- * Frontend-only estimate. The backend supplies stock but no dispensing history,
- * so daily use is derived from the demo last-month usage dataset.
- */
-export function getCoverInfo(medicine: string, quantity: number): CoverInfo {
-  const used = getMedicineUse(lastMonth.key, [medicine])[0]?.units ?? 0
-  const basis = `${used} units in ${lastMonth.fullLabel} (demo)`
+export function getCoverInfoFromCover(item: InventoryCoverItem): CoverInfo {
+  const days =
+    item.days_of_cover === null || item.days_of_cover === undefined
+      ? null
+      : Math.max(0, Math.floor(item.days_of_cover))
+  const level = getCoverLevel(days)
+  const targetUnits = item.target_stock ?? null
+  const neededUnits = item.shortfall ?? null
+  const surplusUnits =
+    targetUnits === null ? null : Math.max(0, item.current_stock - targetUnits)
 
-  if (used <= 0) {
+  if (level === 'unknown') {
+    const reason = item.reason ?? 'Add yearly sales to estimate'
     return {
-      level: 'unknown',
-      days: Infinity,
-      title: 'No usage basis',
-      detail: 'Add demo usage to estimate need',
-      basis,
-      targetUnits: 0,
-      neededUnits: 0,
-      surplusUnits: 0,
+      level,
+      days,
+      title: reason,
+      detail: 'Add yearly sales to estimate',
+      basis: reason,
+      targetUnits,
+      neededUnits,
+      surplusUnits,
+      reason,
     }
   }
 
-  const dailyUse = used / daysInMonth(lastMonth.key)
-  const days = Math.max(0, Math.floor(quantity / dailyUse))
-  const targetUnits = Math.ceil(dailyUse * TARGET_DAYS)
-  const neededUnits = Math.max(0, targetUnits - quantity)
-  const surplusUnits = Math.max(0, quantity - targetUnits)
   const needText =
-    neededUnits > 0
-      ? `Need ${neededUnits} units for ${TARGET_DAYS} days`
-      : `${surplusUnits} units above ${TARGET_DAYS}-day target`
+    neededUnits !== null && neededUnits > 0
+      ? `Need ${formatNumber(neededUnits)} units for ${TARGET_DAYS} days`
+      : `${formatNumber(surplusUnits ?? 0)} units above ${TARGET_DAYS}-day target`
 
-  if (days >= TARGET_DAYS) {
+  if (level === 'good') {
     return {
-      level: 'good',
+      level,
       days,
       title: 'Good for next 30 days',
       detail: needText,
-      basis,
+      basis: '30-day backend calculation',
       targetUnits,
       neededUnits,
       surplusUnits,
     }
   }
 
-  if (days >= 14) {
+  if (level === 'watch') {
     return {
-      level: 'watch',
+      level,
       days,
-      title: `Plan restock in ${days} days`,
+      title: `Plan restock in ${formatNumber(days ?? 0)} days`,
       detail: needText,
-      basis,
+      basis: '30-day backend calculation',
       targetUnits,
       neededUnits,
       surplusUnits,
@@ -82,11 +82,11 @@ export function getCoverInfo(medicine: string, quantity: number): CoverInfo {
   }
 
   return {
-    level: 'critical',
+    level,
     days,
-    title: `Possible runout in ${days} days`,
+    title: `Possible runout in ${formatNumber(days ?? 0)} days`,
     detail: needText,
-    basis,
+    basis: '30-day backend calculation',
     targetUnits,
     neededUnits,
     surplusUnits,

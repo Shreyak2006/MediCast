@@ -1,5 +1,5 @@
 import type { InventoryItem } from '../api/inventory'
-import { getCoverInfo } from '../lib/cover'
+import type { CoverInfo } from '../lib/cover'
 import { formatNumber } from '../lib/format'
 import { IconButton, MinusIcon, PlusIcon } from './ui'
 import CoverStatus from './CoverStatus'
@@ -11,6 +11,7 @@ type StockLedgerProps = {
   emptyMessage?: string
   onAction?: (medicine: string, action: StockAction) => void
   showCoverage?: boolean
+  coverByMedicine?: Record<string, CoverInfo | undefined>
 }
 
 function MedicineLabel({
@@ -61,6 +62,7 @@ function StockLedger({
   emptyMessage = 'No medicines yet',
   onAction,
   showCoverage = false,
+  coverByMedicine,
 }: StockLedgerProps) {
   if (items.length === 0) {
     return (
@@ -106,7 +108,11 @@ function StockLedger({
                 </td>
                 {showCoverage && (
                   <td>
-                    <CoverStatus info={getCoverInfo(item.medicine, item.quantity)} compact />
+                    {coverByMedicine?.[item.medicine] ? (
+                      <CoverStatus info={coverByMedicine[item.medicine]!} compact />
+                    ) : (
+                      <span className="text-xs text-muted">Add yearly sales to estimate</span>
+                    )}
                   </td>
                 )}
                 {onAction && (
@@ -132,7 +138,11 @@ function StockLedger({
             </div>
             {showCoverage && (
               <div className="mt-3 border-t border-line/60 pt-3">
-                <CoverStatus info={getCoverInfo(item.medicine, item.quantity)} compact />
+                {coverByMedicine?.[item.medicine] ? (
+                  <CoverStatus info={coverByMedicine[item.medicine]!} compact />
+                ) : (
+                  <span className="text-xs text-muted">Add yearly sales to estimate</span>
+                )}
               </div>
             )}
             {onAction && (

@@ -1,8 +1,6 @@
 import json
 from pathlib import Path
 
-from ..dengue_data import normalize_state
-
 RAIN_PATH = Path(__file__).resolve().parent.parent.parent / "data" / "rain_latest.json"
 
 with RAIN_PATH.open(encoding="utf-8") as rain_file:
@@ -12,6 +10,21 @@ _RAIN_BY_STATE_MONTH = {
     (row["state"], row["month"]): row
     for row in _RAIN_ROWS
 }
+
+NAME_MAPPING = {
+    "pudukkottai": "pudukottai",
+    "dadra and nagar haveli": "the dadra and nagar haveli and daman and diu",
+    "daman and diu": "the dadra and nagar haveli and daman and diu",
+    "andaman and nicobar": "andaman and nicobar islands",
+}
+
+
+def normalize_state(state: str | None) -> str | None:
+    if state is None:
+        return None
+    state_key = state.strip().lower().replace("&", "and")
+    state_key = " ".join(state_key.split())
+    return NAME_MAPPING.get(state_key, state_key)
 
 
 def get_rain_prev_departure(state: str, year: int, month: int) -> float | None:

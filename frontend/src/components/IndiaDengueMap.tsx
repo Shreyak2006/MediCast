@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import indiaMap from '@svg-maps/india'
-import type { MonthOption } from '../data/demoAnalytics'
-import { getStateCases } from '../data/demoAnalytics'
+import { getDengueStateCases } from '../api/analytics'
 import { formatNumber } from '../lib/format'
+
+type MonthOption = { key: string; label: string; fullLabel: string }
 
 type IndiaDengueMapProps = {
   month: MonthOption
@@ -26,14 +27,62 @@ function fillFor(cases: number, max: number) {
   return SCALE[0]
 }
 
+function normalizeStateName(state: string) {
+  return state.trim().toLowerCase().replace(/&/g, 'and').replace(/\s+/g, ' ')
+}
+
+const STATE_ALIASES: Record<string, string> = {
+  'andaman and nicobar': 'andaman and nicobar islands',
+  'dadra and nagar haveli': 'the dadra and nagar haveli and daman and diu',
+  'daman and diu': 'the dadra and nagar haveli and daman and diu',
+  'the dadra and nagar haveli and daman and diu':
+    'the dadra and nagar haveli and daman and diu',
+}
+
+function canonicalState(state?: string) {
+  if (!state) return undefined
+  const normalized = normalizeStateName(state)
+  return STATE_ALIASES[normalized] ?? normalized
+}
+
 function IndiaDengueMap({ month, selectedState }: IndiaDengueMapProps) {
-  const data = getStateCases(month.key)
-  const casesByState = new Map(data.map((item) => [item.state, item.cases]))
+  const [data, setData] = useState<{ state: string; cases: number }[]>([])
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    getDengueStateCases(month.key)
+      .then((rows) => {
+        if (cancelled) return
+        setData(rows.map((row) => ({ state: row.state, cases: row.predicted_cases })))
+        setError('')
+      })
+      .catch(() => {
+        if (!cancelled) setError('Could not load dengue model estimates.')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [month.key])
+
+  const casesByState = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const item of data) map.set(canonicalState(item.state) ?? item.state, item.cases)
+    return map
+  }, [data])
   const max = Math.max(...data.map((item) => item.cases), 1)
-  const top = [...data].sort((a, b) => b.cases - a.cases).slice(0, 5)
-  const [activeState, setActiveState] = useState(
-    selectedState && casesByState.has(selectedState) ? selectedState : top[0]?.state,
-  )
+  const top = useMemo(() => [...data].sort((a, b) => b.cases - a.cases).slice(0, 5), [data])
+  const selectedCanonical = canonicalState(selectedState)
+  const [activeState, setActiveState] = useState<string | undefined>()
+
+  useEffect(() => {
+    if (selectedCanonical && casesByState.has(selectedCanonical)) {
+      setActiveState(selectedCanonical)
+      return
+    }
+    const topCanonical = canonicalState(top[0]?.state)
+    if (topCanonical) setActiveState((current) => current ?? topCanonical)
+  }, [selectedCanonical, casesByState, top])
 
   const activeCases = activeState ? (casesByState.get(activeState) ?? 0) : 0
 
@@ -41,9 +90,11 @@ function IndiaDengueMap({ month, selectedState }: IndiaDengueMapProps) {
     <div>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-medium text-muted">Demo data</p>
+          <p className="text-xs font-medium text-muted">Model estimate</p>
           <h3 className="mt-1 text-base font-semibold text-ink">Dengue signal across India</h3>
-          <p className="mt-1 text-xs text-muted">{month.fullLabel}</p>
+          <p className="mt-1 text-xs text-muted">
+            {month.fullLabel} · predicted from trained seasonal model, not a surveillance feed.
+          </p>
         </div>
         <div className="text-right">
           <p className="text-xs text-muted">Highest</p>
@@ -58,13 +109,14 @@ function IndiaDengueMap({ month, selectedState }: IndiaDengueMapProps) {
           <svg
             viewBox={indiaMap.viewBox}
             role="img"
-            aria-label={`Demo dengue cases by state for ${month.fullLabel}`}
+            aria-label={`Model-estimated dengue cases by state for ${month.fullLabel}`}
             className="h-auto w-full"
           >
             {indiaMap.locations.map((location) => {
-              const cases = casesByState.get(location.name) ?? 0
-              const isSelected = location.name === selectedState
-              const isActive = location.name === activeState
+              const canonical = canonicalState(location.name)
+              const cases = casesByState.get(canonical ?? '') ?? 0
+              const isSelected = canonical === selectedCanonical
+              const isActive = canonical === activeState
 
               return (
                 <path
@@ -79,19 +131,19 @@ function IndiaDengueMap({ month, selectedState }: IndiaDengueMapProps) {
                   strokeWidth={isSelected || isActive ? 2.4 : 0.8}
                   tabIndex={0}
                   role="button"
-                  aria-label={`${location.name}: ${formatNumber(cases)} demo cases`}
+                  aria-label={`${location.name}: ${formatNumber(cases)} model-estimated cases`}
                   className="cursor-pointer outline-none transition-[stroke-width,fill] focus-visible:stroke-[rgb(var(--warn-strong-rgb))] motion-reduce:transition-none"
-                  onMouseEnter={() => setActiveState(location.name)}
-                  onFocus={() => setActiveState(location.name)}
-                  onClick={() => setActiveState(location.name)}
+                  onMouseEnter={() => setActiveState(canonical)}
+                  onFocus={() => setActiveState(canonical)}
+                  onClick={() => setActiveState(canonical)}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' || event.key === ' ') {
                       event.preventDefault()
-                      setActiveState(location.name)
+                      setActiveState(canonical)
                     }
                   }}
                 >
-                  <title>{`${location.name}: ${formatNumber(cases)} demo cases`}</title>
+                  <title>{`${location.name}: ${formatNumber(cases)} model-estimated cases`}</title>
                 </path>
               )
             })}
@@ -101,25 +153,29 @@ function IndiaDengueMap({ month, selectedState }: IndiaDengueMapProps) {
         <div>
           <p className="text-xs font-medium text-muted">Top states</p>
           <ol className="mt-2 space-y-1.5">
-            {top.map((item, index) => (
-              <li key={item.state}>
-                <button
-                  type="button"
-                  onClick={() => setActiveState(item.state)}
-                  className={`flex w-full items-baseline justify-between gap-2 rounded px-1.5 py-1 text-left text-xs transition-colors focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none ${
-                    activeState === item.state
-                      ? 'bg-accent-soft text-accent'
-                      : 'text-ink hover:bg-canvas'
-                  }`}
-                >
-                  <span className="flex min-w-0 items-baseline gap-1.5">
-                    <span className="tabular-data w-3 text-muted">{index + 1}</span>
-                    <span className="truncate">{item.state}</span>
-                  </span>
-                  <span className="tabular-data font-medium">{formatNumber(item.cases)}</span>
-                </button>
-              </li>
-            ))}
+            {top.map((item, index) => {
+              const canonical = canonicalState(item.state)
+              const isActive = canonical === activeState
+              return (
+                <li key={item.state}>
+                  <button
+                    type="button"
+                    onClick={() => setActiveState(canonical)}
+                    className={`flex w-full items-baseline justify-between gap-2 rounded px-1.5 py-1 text-left text-xs transition-colors focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none ${
+                      isActive
+                        ? 'bg-accent-soft text-accent'
+                        : 'text-ink hover:bg-canvas'
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-baseline gap-1.5">
+                      <span className="tabular-data w-3 text-muted">{index + 1}</span>
+                      <span className="truncate">{item.state}</span>
+                    </span>
+                    <span className="tabular-data font-medium">{formatNumber(item.cases)}</span>
+                  </button>
+                </li>
+              )
+            })}
           </ol>
         </div>
       </div>
@@ -139,12 +195,12 @@ function IndiaDengueMap({ month, selectedState }: IndiaDengueMapProps) {
           <span>High</span>
         </div>
         <p className="tabular-data text-xs text-ink">
-          {activeState ?? '—'}: {formatNumber(activeCases)} demo cases
+          {top.find((item) => canonicalState(item.state) === activeState)?.state ?? selectedState ?? '—'}: {formatNumber(activeCases)} model-estimated cases
         </p>
       </div>
 
       <p className="mt-2 text-[11px] text-muted">
-        Demo data for planning only. Outlines:{' '}
+        {error ? error : 'Model estimate from trained seasonal model, not a surveillance feed.'} Outlines:{' '}
         <a
           href="https://mapsvg.com/maps/india"
           target="_blank"

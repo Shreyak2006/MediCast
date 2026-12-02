@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { addInventory, getInventory, removeInventory } from '../api/inventory'
-import type { InventoryItem } from '../api/inventory'
+import {
+  addInventory,
+  getInventory,
+  getInventoryCover,
+  removeInventory,
+} from '../api/inventory'
+import type { InventoryCoverItem, InventoryItem } from '../api/inventory'
 import CoverStatus from '../components/CoverStatus'
 import StockLedger from '../components/StockLedger'
 import type { StockAction } from '../components/StockLedger'
@@ -19,7 +24,7 @@ import {
   StatusBadge,
 } from '../components/ui'
 import { useAuth } from '../context/useAuth'
-import { getCoverInfo } from '../lib/cover'
+import { getCoverInfoFromCover } from '../lib/cover'
 import { formatNumber } from '../lib/format'
 import { filterBySearch } from '../lib/search'
 
@@ -52,7 +57,7 @@ function Metric({
   tone?: 'default' | 'warning'
 }) {
   return (
-    <div className="px-5 py-4 sm:px-6 sm:py-5">
+    <div className="px-5 py-4">
       <p className="record-label">{label}</p>
       <p
         className={`tabular-data mt-2 text-3xl font-semibold tracking-tight ${tone === 'warning' ? 'text-signal-low' : 'text-ink'}`}
@@ -69,6 +74,7 @@ function InventoryPage() {
   const isAdmin = role === 'admin'
 
   const [medicines, setMedicines] = useState<InventoryItem[]>([])
+  const [coverItems, setCoverItems] = useState<InventoryCoverItem[]>([])
   const [medicine, setMedicine] = useState('')
   const [isLoadingMedicines, setIsLoadingMedicines] = useState(true)
   const [medicinesError, setMedicinesError] = useState('')
@@ -76,6 +82,7 @@ function InventoryPage() {
 
   const [mode, setMode] = useState<StockAction>('add')
   const [quantity, setQuantity] = useState('')
+  const [yearlySales, setYearlySales] = useState('')
   const [error, setError] = useState('')
   const [confirmation, setConfirmation] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -83,32 +90,23 @@ function InventoryPage() {
 
   const isAdding = mode === 'add'
 
+  async function loadMedicines() {
+    setIsLoadingMedicines(true)
+    try {
+      const [items, cover] = await Promise.all([getInventory(), getInventoryCover()])
+      setMedicines(items)
+      setCoverItems(cover)
+      setMedicine((current) => current || items[0]?.medicine || '')
+      setMedicinesError('')
+    } catch {
+      setMedicinesError('Could not load medicines. Please try again later.')
+    } finally {
+      setIsLoadingMedicines(false)
+    }
+  }
+
   useEffect(() => {
-    let cancelled = false
-
-    async function loadMedicines() {
-      try {
-        const items = await getInventory()
-        if (!cancelled) {
-          setMedicines(items)
-          setMedicine(items[0]?.medicine ?? '')
-        }
-      } catch {
-        if (!cancelled) {
-          setMedicinesError('Could not load medicines. Please try again later.')
-        }
-      } finally {
-        if (!cancelled) {
-          setIsLoadingMedicines(false)
-        }
-      }
-    }
-
-    loadMedicines()
-
-    return () => {
-      cancelled = true
-    }
+    void loadMedicines()
   }, [])
 
   useEffect(() => {
@@ -138,6 +136,9 @@ function InventoryPage() {
     const name = medicine.trim()
     const value = quantity.trim()
     const amount = Number(value)
+    const yearlySalesValue = yearlySales.trim()
+    const selected = medicines.find((item) => item.medicine === name)
+    const isNewMedicine = isAdding && !selected
 
     if (!name) {
       setError('Enter a medicine name.')
@@ -150,6 +151,11 @@ function InventoryPage() {
           ? 'Quantity must be a positive whole number.'
           : 'Enter a positive whole number of units to remove.',
       )
+      return
+    }
+
+    if (isNewMedicine && yearlySalesValue && !POSITIVE_WHOLE_NUMBER.test(yearlySalesValue)) {
+      setError('Average sold per year must be a whole number, 0 or greater.')
       return
     }
 
@@ -166,21 +172,24 @@ function InventoryPage() {
     setIsSubmitting(true)
 
     try {
-      const item = isAdding
-        ? await addInventory({ medicine: name, quantity: amount })
-        : await removeInventory({ medicine: name, quantity: amount })
+      if (isAdding) {
+        await addInventory({
+          medicine: name,
+          quantity: amount,
+          ...(isNewMedicine && yearlySalesValue ? { yearly_sales: Number(yearlySalesValue) } : {}),
+        })
+      } else {
+        await removeInventory({ medicine: name, quantity: amount })
+      }
 
-      setMedicines((current) =>
-        current.some((entry) => entry.medicine === item.medicine)
-          ? current.map((entry) => (entry.medicine === item.medicine ? item : entry))
-          : [...current, item],
-      )
+      await loadMedicines()
       setConfirmation(
         `${isAdding ? 'Added' : 'Removed'} ${formatNumber(amount)} units ${
           isAdding ? 'to' : 'from'
         } ${name}.`,
       )
       setQuantity('')
+      setYearlySales('')
       setIsModalOpen(false)
     } catch (submitError) {
       setError(
@@ -200,6 +209,7 @@ function InventoryPage() {
     setMedicine(medicineName ?? medicines[0]?.medicine ?? '')
     setMode(action)
     setQuantity(initialQuantity)
+    setYearlySales('')
     setError('')
     setConfirmation('')
     setIsModalOpen(true)
@@ -213,10 +223,14 @@ function InventoryPage() {
   function switchMode(nextMode: StockAction) {
     setMode(nextMode)
     setQuantity('')
+    setYearlySales('')
     setError('')
   }
 
   const totalUnits = medicines.reduce((sum, item) => sum + item.quantity, 0)
+  const coverByName = Object.fromEntries(
+    coverItems.map((item) => [item.name, getCoverInfoFromCover(item)]),
+  )
   const medicineName = medicine.trim()
   const selectedItem = medicines.find((item) => item.medicine === medicineName)
   const quantityValue = quantity.trim()
@@ -231,25 +245,32 @@ function InventoryPage() {
         ? selectedItem.quantity + enteredQuantity
         : selectedItem.quantity - enteredQuantity
       : null
-  const currentCover = selectedItem ? getCoverInfo(medicineName, selectedItem.quantity) : null
-  const afterCover = previewQuantity !== null ? getCoverInfo(medicineName, previewQuantity) : null
-  const coverByMedicine = medicines.map((item) => ({
-    item,
-    cover: getCoverInfo(item.medicine, item.quantity),
-  }))
-  const visibleCoverItems = filterBySearch(
-    coverByMedicine,
-    medicineQuery,
-    ({ item }) => [item.medicine],
-  )
-  const visibleMedicines = visibleCoverItems.map(({ item }) => item)
-  const restockItems = coverByMedicine.filter(({ cover }) => cover.neededUnits > 0)
-  const visibleRestockItems = filterBySearch(
-    restockItems,
-    medicineQuery,
-    ({ item }) => [item.medicine],
-  )
-  const totalNeeded = restockItems.reduce((sum, { cover }) => sum + cover.neededUnits, 0)
+  const currentCover = coverByName[medicineName]
+  const afterCover =
+    previewQuantity !== null && currentCover && currentCover.targetUnits !== null
+      ? getCoverInfoFromCover({
+          name: medicineName,
+          current_stock: previewQuantity,
+          target_stock: currentCover.targetUnits,
+          shortfall:
+            currentCover.targetUnits === null
+              ? null
+              : Math.max(0, currentCover.targetUnits - previewQuantity),
+          expected_daily_use:
+            currentCover.targetUnits === null ? null : currentCover.targetUnits / 30,
+          days_of_cover:
+            currentCover.targetUnits === null || currentCover.targetUnits === 0
+              ? null
+              : (previewQuantity / (currentCover.targetUnits / 30)),
+          status: 'ok',
+          reason: currentCover.reason,
+        })
+      : undefined
+  const visibleMedicines = filterBySearch(medicines, medicineQuery, (item) => [item.medicine])
+  const restockItems = coverItems.filter((item) => (item.shortfall ?? 0) > 0)
+  const visibleRestockItems = filterBySearch(restockItems, medicineQuery, (item) => [item.name])
+  const totalNeeded = restockItems.reduce((sum, item) => sum + (item.shortfall ?? 0), 0)
+  const isNewMedicine = isAdding && medicineName.length > 0 && !selectedItem
   const formDisabled = isLoadingMedicines || (!isAdding && medicines.length === 0)
   const describedBy =
     [
@@ -337,6 +358,7 @@ function InventoryPage() {
               items={visibleMedicines}
               onAction={isAdmin ? openModal : undefined}
               showCoverage
+              coverByMedicine={coverByName}
               emptyMessage={
                 medicineQuery.trim()
                   ? `No medicines match “${medicineQuery.trim()}”`
@@ -350,39 +372,51 @@ function InventoryPage() {
           {isLoadingMedicines ? (
             <p className="text-sm text-muted">Loading restock needs…</p>
           ) : restockItems.length === 0 ? (
-            <p className="rounded-md bg-success-bg px-4 py-3 text-sm text-success-ink ring-1 ring-inset ring-success-line">
+            <div className="rounded-md border border-success-line bg-success-bg px-4 py-4 text-sm text-success-ink">
               All medicines meet the 30-day target.
-            </p>
+            </div>
           ) : visibleRestockItems.length === 0 ? (
-            <p className="rounded-md border border-dashed border-line bg-paper px-4 py-6 text-center text-sm text-muted">
+            <div className="rounded-md border border-dashed border-line bg-paper px-4 py-6 text-center text-sm text-muted">
               No medicines in the restock queue match “{medicineQuery.trim()}”.
-            </p>
+            </div>
           ) : (
             <ul className="divide-y divide-line">
-              {visibleRestockItems.map(({ item, cover }) => (
-                <li
-                  key={item.medicine}
-                  className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-ink">{item.medicine}</p>
-                    <p className="tabular-data mt-1 text-xs text-muted">
-                      {cover.days === 0
-                        ? 'No cover left'
-                        : `${formatNumber(cover.days)} days cover`}{' '}
-                      · add {formatNumber(cover.neededUnits)} units
-                    </p>
-                  </div>
-                  {isAdmin && (
-                    <IconButton
-                      label={`Add ${formatNumber(cover.neededUnits)} units of ${item.medicine}`}
-                      onClick={() => openModal(item.medicine, 'add', String(cover.neededUnits))}
-                    >
-                      <PlusIcon />
-                    </IconButton>
-                  )}
-                </li>
-              ))}
+              {visibleRestockItems.map((item) => {
+                const cover = coverByName[item.name]
+                const days = cover?.days
+                const neededUnits = item.shortfall ?? 0
+                return (
+                  <li
+                    key={item.name}
+                    className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-ink">{item.name}</p>
+                      <p className="mt-1 text-xs text-muted">
+                        {days === 0
+                          ? 'No cover left'
+                          : days === null || days === undefined
+                            ? 'Add yearly sales to estimate'
+                            : `${formatNumber(days)} days cover`}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <p className="tabular-data text-sm font-medium text-signal-low">
+                        +{formatNumber(neededUnits)}
+                        <span className="ml-1 text-[11px] font-normal text-muted">units</span>
+                      </p>
+                      {isAdmin && (
+                        <IconButton
+                          label={`Add ${formatNumber(neededUnits)} units of ${item.name}`}
+                          onClick={() => openModal(item.name, 'add', String(neededUnits))}
+                        >
+                          <PlusIcon />
+                        </IconButton>
+                      )}
+                    </div>
+                  </li>
+                )
+              })}
             </ul>
           )}
         </Panel>
@@ -458,6 +492,29 @@ function InventoryPage() {
                   </datalist>
                 </Field>
 
+                {isNewMedicine && (
+                  <Field
+                    label="Average sold per year"
+                    htmlFor="stock-yearly-sales"
+                    hint="Optional. Used to estimate cover and restock needs."
+                  >
+                    <Input
+                      id="stock-yearly-sales"
+                      type="number"
+                      min="0"
+                      step="1"
+                      inputMode="numeric"
+                      placeholder="e.g. 1200"
+                      value={yearlySales}
+                      onChange={(event) => {
+                        setYearlySales(event.target.value)
+                        setError('')
+                      }}
+                      disabled={formDisabled}
+                    />
+                  </Field>
+                )}
+
                 <Field
                   label={isAdding ? 'Units received' : 'Units to remove'}
                   htmlFor="stock-quantity"
@@ -489,13 +546,13 @@ function InventoryPage() {
                   />
                 </Field>
 
-                {isAdding && currentCover && currentCover.neededUnits > 0 && (
+                {isAdding && currentCover && (currentCover.neededUnits ?? 0) > 0 && (
                   <button
                     type="button"
                     onClick={() => setQuantity(String(currentCover.neededUnits))}
                     className="inline-flex items-center rounded-md border border-accent/30 bg-accent-soft px-3 py-2 text-xs font-medium text-accent transition-colors hover:bg-accent-soft/70 focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none"
                   >
-                    Use suggested {formatNumber(currentCover.neededUnits)} units
+                    Use suggested {formatNumber(currentCover.neededUnits ?? 0)} units
                   </button>
                 )}
 
@@ -544,7 +601,11 @@ function InventoryPage() {
                         </div>
                       </div>
                     </div>
-                    <p className="mt-3 text-[11px] text-muted">Basis: {currentCover.basis}</p>
+                    <p className="mt-3 text-[11px] text-muted">
+                      {currentCover.level === 'unknown'
+                        ? currentCover.reason ?? 'Add yearly sales to estimate'
+                        : 'Basis: 30-day backend calculation'}
+                    </p>
                   </div>
                 )}
 

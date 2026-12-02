@@ -116,5 +116,5 @@ MediCast/
 - The backend is configured with build system `uv_build` and module name `app`.
 - Authentication, organizations, and join requests are stored in PostgreSQL (see `backend/.env.example` for `DATABASE_URL`); inventory and calculation still use the in-memory store and JSON model artifacts.
 - `frontend/.env.example` contains `VITE_API_BASE_URL=http://localhost:8000`; override it in `frontend/.env` if the backend runs elsewhere. All frontend API calls go through `src/api/http.ts`, which attaches the bearer token and surfaces backend error messages. The Calculator sends the organization's state so the backend can use state-month baselines and automatic rainfall lookup.
-- See `project_context/README.md` and `project_context/frontend_README.md` for the full architecture and page-by-page behavior. For an agent or teammate setting up a fresh checkout, follow `project_context/agent_setup_README.md`.
+- See `project_context/README.md` for architecture and backend/frontend behavior. For the Calculator data flow, see `project_context/calculator_README.md`. For an agent or teammate setting up a fresh checkout, follow `project_context/agent_setup_README.md`.
 

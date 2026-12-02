@@ -1,49 +1,42 @@
 import {
   Bar,
   BarChart,
-  Cell,
-  LabelList,
+  Legend,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts'
-import type { MonthOption } from '../data/demoAnalytics'
-import { getMedicineUse } from '../data/demoAnalytics'
+import type { InventoryCoverItem } from '../api/inventory'
 import { formatNumber } from '../lib/format'
 
 type MonthlyUseChartProps = {
-  month: MonthOption
-  medicines: string[]
+  coverItems: InventoryCoverItem[]
 }
 
-const COLORS = ['rgb(var(--accent-rgb))', 'rgb(var(--warn-strong-rgb))']
-
-function formatDelta(delta: number) {
-  if (delta === 0) return 'No change'
-  return `${delta > 0 ? '+' : '−'}${formatNumber(Math.abs(delta))} vs last month`
-}
-
-function MonthlyUseChart({ month, medicines }: MonthlyUseChartProps) {
-  const data = getMedicineUse(month.key, medicines)
+function MonthlyUseChart({ coverItems }: MonthlyUseChartProps) {
+  const data = coverItems.map((item) => ({
+    medicine: item.name,
+    onHand: item.current_stock,
+    target: item.target_stock ?? null,
+  }))
+  const hasTargets = data.some((item) => item.target !== null)
 
   return (
     <div>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-medium text-muted">Demo data</p>
-          <h3 className="mt-1 text-base font-semibold text-ink">
-            Medicine use · {month.fullLabel}
-          </h3>
+          <p className="text-xs font-medium text-muted">Model estimate</p>
+          <h3 className="mt-1 text-base font-semibold text-ink">On hand vs target stock</h3>
+          <p className="mt-1 text-xs text-muted">
+            Target stock uses the same 30-day backend calculation as Calculator.
+          </p>
         </div>
-        <span className="mt-1 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent ring-1 ring-inset ring-accent/20">
-          Last month
-        </span>
       </div>
 
       <div className="mt-4 h-56">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 24, right: 8, left: -18, bottom: 0 }}>
+          <BarChart data={data} margin={{ top: 12, right: 8, left: -18, bottom: 0 }}>
             <XAxis
               dataKey="medicine"
               axisLine={false}
@@ -60,7 +53,10 @@ function MonthlyUseChart({ month, medicines }: MonthlyUseChartProps) {
             />
             <Tooltip
               cursor={{ fill: 'rgb(var(--paper-rgb))' }}
-              formatter={(value) => [`${formatNumber(Number(value))} units`, 'Used']}
+              formatter={(value, name) => [
+                value === null ? 'Add yearly sales to estimate' : `${formatNumber(Number(value))} units`,
+                name === 'target' ? 'Target stock' : 'On hand',
+              ]}
               contentStyle={{
                 borderRadius: 10,
                 border: '1px solid rgb(var(--line-rgb))',
@@ -68,38 +64,21 @@ function MonthlyUseChart({ month, medicines }: MonthlyUseChartProps) {
                 boxShadow: '0 8px 24px rgb(var(--shadow-rgb) / 0.10)',
               }}
             />
-            <Bar dataKey="units" radius={[6, 6, 0, 0]} maxBarSize={72}>
-              {data.map((entry, index) => (
-                <Cell key={entry.medicine} fill={COLORS[index % COLORS.length]} />
-              ))}
-              <LabelList
-                dataKey="units"
-                position="top"
-                formatter={(value) => formatNumber(Number(value))}
-                style={{ fill: 'rgb(var(--ink-rgb))', fontSize: 12, fontWeight: 600 }}
-              />
-            </Bar>
+            <Legend
+              formatter={(value) => (value === 'target' ? 'Target stock' : 'On hand')}
+              wrapperStyle={{ fontSize: 12 }}
+            />
+            <Bar dataKey="onHand" fill="rgb(var(--accent-rgb))" radius={[6, 6, 0, 0]} maxBarSize={56} />
+            <Bar dataKey="target" fill="rgb(var(--warn-strong-rgb))" radius={[6, 6, 0, 0]} maxBarSize={56} />
           </BarChart>
         </ResponsiveContainer>
       </div>
 
-      <ul className="mt-4 space-y-2 border-t border-line pt-4 text-sm">
-        {data.map((item, index) => (
-          <li key={item.medicine} className="flex items-center justify-between gap-3">
-            <span className="flex min-w-0 items-center gap-2 text-ink">
-              <span
-                aria-hidden="true"
-                className="h-2 w-2 shrink-0 rounded-full"
-                style={{ backgroundColor: COLORS[index % COLORS.length] }}
-              />
-              <span className="truncate">{item.medicine}</span>
-            </span>
-            <span className="tabular-data shrink-0 text-muted">
-              {formatNumber(item.units)} units · {formatDelta(item.delta)}
-            </span>
-          </li>
-        ))}
-      </ul>
+      {!hasTargets && (
+        <p className="mt-4 border-t border-line pt-4 text-sm text-muted">
+          Add yearly sales to estimate target stock.
+        </p>
+      )}
     </div>
   )
 }

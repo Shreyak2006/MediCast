@@ -9,15 +9,18 @@ HospitalType = Literal["government", "private", "clinic"]
 class InventoryItem(BaseModel):
     medicine: str
     quantity: int
+    yearly_sales: int | None = Field(default=None, ge=0)
 
 
 class InventoryUpdate(BaseModel):
     medicine: str
     quantity: int = Field(gt=0)
+    yearly_sales: int | None = Field(default=None, ge=0)
 
 
 class MedicineCreate(BaseModel):
     medicine: str
+    yearly_sales: int | None = Field(default=None, ge=0)
 
 
 class CalculationRequest(BaseModel):
@@ -37,6 +40,18 @@ class CalculationRequest(BaseModel):
         return value
 
 
+class SupplyLine(BaseModel):
+    key: str
+    label: str
+    unit: str
+    quantity: int | None = None
+    applies_to: str
+    applies_to_share: float
+    per_case: float | int | None = None
+    provisional: bool = True
+    note: str | None = None
+
+
 class CalculationResult(BaseModel):
     status: str
     daily_average: float | None = None
@@ -53,6 +68,30 @@ class CalculationResult(BaseModel):
     observations: int | None = None
     coverage_pct: float | None = None
     fallback_reason: str | None = None
+    supplies: list[SupplyLine] | None = None
+
+
+class InventoryCoverItem(BaseModel):
+    name: str
+    current_stock: int
+    target_stock: int | None = None
+    shortfall: int | None = None
+    expected_daily_use: float | None = None
+    days_of_cover: float | None = None
+    status: str
+    reason: str | None = None
+
+
+class DengueStateCase(BaseModel):
+    state: str
+    predicted_cases: float
+    adjustment_applied: bool
+
+
+class DengueSeasonalityPoint(BaseModel):
+    month: int
+    label: str
+    predicted_cases: float
 
 
 class UserResponse(BaseModel):

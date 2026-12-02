@@ -43,7 +43,7 @@ The Dashboard demand charts and India dengue map, the Inventory cover badges, an
 
 Inventory is stored in the backend's in-memory store and resets when the backend restarts. Adding and removing stock both call the API; there is no browser-local stock state.
 
-For page-by-page behavior, see [`project_context/frontend_README.md`](../project_context/frontend_README.md).
+For Calculator page data flow and backend contract, see [`project_context/calculator_README.md`](../project_context/calculator_README.md).
 
 ## Tailwind
 
