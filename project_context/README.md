@@ -255,7 +255,7 @@ backend/src/app/
 
 ### 3.2 Which dataProcessing outputs are used?
 
-The backend uses two data-processing artifacts:
+The backend uses three data-processing artifacts:
 
 ```text
 dataProcessing/data_used/dengue_model.json
@@ -269,6 +269,12 @@ dataProcessing/data_used/rain_latest.json
         | copied to
         v
 backend/src/app/data/rain_latest.json
+
+dataProcessing/cholera/processed/cholera_model.json
+        |
+        | copied to
+        v
+backend/src/app/data/cholera_model.json
 ```
 
 The backend does **not** read the raw CSV files or `dengue_monthly.csv` at runtime. It only reads the copied JSON files.
@@ -298,6 +304,8 @@ Rainfall fields used by the backend:
 | `is_complete` | Only complete months are allowed as lookup results |
 
 The other rainfall fields (`actual_sum`, `normal_sum`, `days_present`, `districts`) are available in the JSON but are not needed by the current calculation.
+
+The cholera model stores `states`, `thresholds` (`min_total_observed_state_months`, `min_monthly_observations`), and a `target` map keyed by state and month. The backend uses the observed state-month mean and refuses to produce a number when the threshold is not met.
 
 ### 3.3 Model and rainfall loading
 
