@@ -29,6 +29,13 @@ drop index if exists medicines_disease_id_idx;
 alter table medicines
     drop column disease_id;
 
+-- 005 normally inserts cholera, but an older production database may have
+-- applied an earlier 005. Keep 006 self-contained so the rate seed below always
+-- finds both diseases.
+insert into diseases (name)
+values ('dengue'), ('cholera')
+on conflict do nothing;
+
 create table medicine_demand_rates (
     id integer generated always as identity primary key,
     medicine_id integer not null references medicines (id) on delete cascade,
