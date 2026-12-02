@@ -4,87 +4,86 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 
 Role = Literal["admin", "member"]
 HospitalType = Literal["government", "private", "clinic"]
+AppliesTo = Literal["all", "severe", "antibiotic", "under5", "group_a", "group_bc"]
+
+
+class DemandRate(BaseModel):
+    disease: str
+    per_case: float | None = Field(default=None, ge=0)
+    applies_to: AppliesTo = "all"
+    applies_to_share: float = Field(default=1.0, ge=0, le=1)
+    note: str | None = None
 
 
 class InventoryItem(BaseModel):
     medicine: str
+    unit: str = "units"
     quantity: int
-    yearly_sales: int | None = Field(default=None, ge=0)
+    is_active: bool = True
+    rates: list[DemandRate] = Field(default_factory=list)
 
 
 class InventoryUpdate(BaseModel):
     medicine: str
     quantity: int = Field(gt=0)
-    yearly_sales: int | None = Field(default=None, ge=0)
-
-
-class InventoryYearlySalesUpdate(BaseModel):
-    medicine: str
-    yearly_sales: int = Field(gt=0)
+    unit: str | None = None
 
 
 class MedicineCreate(BaseModel):
     medicine: str
-    yearly_sales: int | None = Field(default=None, ge=0)
+    unit: str | None = None
 
 
-class CalculationRequest(BaseModel):
+class DemandRateUpdate(BaseModel):
     medicine: str
-    current_stock: int = Field(ge=0)
-    yearly_sales: int = Field(gt=0)
-    days: int = Field(ge=15, le=365, description="Planning horizon, 15 days to 1 year")
-    state: str | None = None
-    month: int | None = Field(default=None, ge=1, le=12)
-    rain_prev_departure: float | None = None
-
-    @field_validator("medicine")
-    @classmethod
-    def medicine_must_not_be_empty(cls, value: str) -> str:
-        if not value.strip():
-            raise ValueError("Medicine must not be empty")
-        return value
+    disease: str
+    per_case: float | None = Field(ge=0)
+    applies_to: AppliesTo = "all"
+    applies_to_share: float = Field(ge=0, le=1)
 
 
-class SupplyLine(BaseModel):
-    key: str
-    label: str
+class SupplyPlanItem(BaseModel):
+    medicine: str
     unit: str
-    quantity: int | None = None
+    per_case: float | None = None
     applies_to: str
     applies_to_share: float
-    per_case: float | int | None = None
-    provisional: bool = True
+    required: int | None = None
+    on_hand: int
+    gap: int | None = None
+    days_of_cover: float | None = None
+    status: str
     note: str | None = None
 
 
-class CalculationResult(BaseModel):
-    status: str
-    daily_average: float | None = None
-    seasonal_factor: float | None = None
-    expected_daily_use: float | None = None
-    target_stock: int | None = None
-    shortfall: int | None = None
-    baseline_source: str | None = None
-    adjustment_applied: bool | None = None
-    capped: bool | None = None
-    predicted_cases: float | None = None
-    forecast_cases: float | None = None
-    horizon_days: int | None = None
-    observations: int | None = None
-    coverage_pct: float | None = None
-    fallback_reason: str | None = None
-    supplies: list[SupplyLine] | None = None
-
-
-class InventoryCoverItem(BaseModel):
-    name: str
-    current_stock: int
-    target_stock: int | None = None
-    shortfall: int | None = None
-    expected_daily_use: float | None = None
-    days_of_cover: float | None = None
+class SupplyPlanDisease(BaseModel):
+    disease: str
+    expected_cases: float | None = None
     status: str
     reason: str | None = None
+    items: list[SupplyPlanItem]
+
+
+class SupplyPlanMedicine(BaseModel):
+    medicine: str
+    unit: str
+    on_hand: int
+    required: int | None = None
+    gap: int | None = None
+    days_of_cover: float | None = None
+    status: str
+    diseases: list[str]
+    has_unrated: bool
+    has_no_forecast: bool
+
+
+class SupplyPlanResponse(BaseModel):
+    year: int
+    month: int
+    days: int
+    state: str | None = None
+    diseases: list[SupplyPlanDisease]
+    medicines: list[SupplyPlanMedicine]
 
 
 class DengueStateCase(BaseModel):

@@ -1,5 +1,6 @@
 import type { InventoryItem } from '../api/inventory'
 import type { CoverInfo } from '../lib/cover'
+import { diseaseLabel } from '../lib/demand'
 import { formatNumber } from '../lib/format'
 import { IconButton, MinusIcon, PlusIcon } from './ui'
 import CoverStatus from './CoverStatus'
@@ -57,6 +58,33 @@ function RowActions({
   )
 }
 
+function Serves({ item }: { item: InventoryItem }) {
+  if (item.rates.length === 0) {
+    return <span className="text-xs text-muted">No demand rate</span>
+  }
+
+  return (
+    <div className="flex flex-wrap gap-1">
+      {item.rates.map((rate) => (
+        <span
+          key={rate.disease}
+          className="inline-flex rounded-full bg-accent-soft/60 px-2 py-0.5 text-[11px] font-medium text-accent ring-1 ring-inset ring-accent/15"
+        >
+          {diseaseLabel(rate.disease)}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+function InactiveBadge() {
+  return (
+    <span className="inline-flex rounded-full bg-warn-bg px-2 py-0.5 text-[11px] font-medium text-signal-low ring-1 ring-inset ring-signal-low/30">
+      Retired
+    </span>
+  )
+}
+
 function StockLedger({
   items,
   emptyMessage = 'No medicines yet',
@@ -78,70 +106,89 @@ function StockLedger({
   return (
     <>
       <div className="hidden overflow-hidden rounded-md border border-line bg-surface sm:block">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th scope="col">Medicine</th>
-              <th scope="col" className="text-right">
-                On hand
-              </th>
-              {showCoverage && <th scope="col">Cover estimate</th>}
-              {onAction && (
+        <div className="overflow-x-auto">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Medicine</th>
                 <th scope="col" className="text-right">
-                  <span className="sr-only">Actions</span>
+                  On hand
                 </th>
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((item) => (
-              <tr
-                key={item.medicine}
-                className="transition-colors hover:bg-paper motion-reduce:transition-none"
-              >
-                <td className="font-medium text-ink">
-                  <MedicineLabel medicine={item.medicine} onAction={onAction} />
-                </td>
-                <td className="tabular-data text-right font-medium text-ink">
-                  {formatNumber(item.quantity)}
-                  <span className="ml-1 text-xs font-normal text-muted">units</span>
-                </td>
-                {showCoverage && (
-                  <td>
-                    {coverByMedicine?.[item.medicine] ? (
-                      <CoverStatus info={coverByMedicine[item.medicine]!} compact />
-                    ) : (
-                      <span className="text-xs text-muted">Add yearly sales to estimate</span>
-                    )}
-                  </td>
-                )}
+                <th scope="col">Serves</th>
+                {showCoverage && <th scope="col">Cover estimate</th>}
                 {onAction && (
-                  <td className="text-right">
-                    <RowActions medicine={item.medicine} onAction={onAction} />
-                  </td>
+                  <th scope="col" className="text-right">
+                    <span className="sr-only">Actions</span>
+                  </th>
                 )}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {items.map((item) => (
+                <tr
+                  key={item.medicine}
+                  className="transition-colors hover:bg-paper motion-reduce:transition-none"
+                >
+                  <td>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <MedicineLabel medicine={item.medicine} onAction={onAction} />
+                      {!item.is_active && <InactiveBadge />}
+                    </div>
+                  </td>
+                  <td className="tabular-data text-right font-medium text-ink">
+                    {formatNumber(item.quantity)}
+                    <span className="ml-1 text-xs font-normal text-muted">{item.unit}</span>
+                  </td>
+                  <td>
+                    <Serves item={item} />
+                  </td>
+                  {showCoverage && (
+                    <td>
+                      {coverByMedicine?.[item.medicine] ? (
+                        <CoverStatus info={coverByMedicine[item.medicine]!} compact />
+                      ) : (
+                        <span className="text-xs text-muted">
+                          {item.is_active ? 'No demand rate' : 'Retired item'}
+                        </span>
+                      )}
+                    </td>
+                  )}
+                  {onAction && (
+                    <td className="text-right">
+                      <RowActions medicine={item.medicine} onAction={onAction} />
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <ul className="divide-y divide-line rounded-md border border-line bg-surface sm:hidden">
         {items.map((item) => (
           <li key={item.medicine} className="px-4 py-4">
             <div className="flex items-baseline justify-between gap-3">
-              <MedicineLabel medicine={item.medicine} onAction={onAction} />
+              <div className="flex flex-wrap items-center gap-2">
+                <MedicineLabel medicine={item.medicine} onAction={onAction} />
+                {!item.is_active && <InactiveBadge />}
+              </div>
               <span className="tabular-data text-sm font-medium text-ink">
                 {formatNumber(item.quantity)}
-                <span className="ml-1 text-xs font-normal text-muted">units</span>
+                <span className="ml-1 text-xs font-normal text-muted">{item.unit}</span>
               </span>
+            </div>
+            <div className="mt-3">
+              <Serves item={item} />
             </div>
             {showCoverage && (
               <div className="mt-3 border-t border-line/60 pt-3">
                 {coverByMedicine?.[item.medicine] ? (
                   <CoverStatus info={coverByMedicine[item.medicine]!} compact />
                 ) : (
-                  <span className="text-xs text-muted">Add yearly sales to estimate</span>
+                  <span className="text-xs text-muted">
+                    {item.is_active ? 'No demand rate' : 'Retired item'}
+                  </span>
                 )}
               </div>
             )}

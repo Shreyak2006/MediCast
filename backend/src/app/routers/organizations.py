@@ -4,7 +4,7 @@ from psycopg.errors import UniqueViolation
 from ..auth_state import build_auth_state
 from ..db import get_connection
 from ..dependencies import get_admin_user, get_current_user
-from ..inventory_repo import ensure_default_medicines
+from ..inventory_repo import ensure_default_inventory
 from ..schemas import (
     JoinRequestCreate,
     MemberResponse,
@@ -64,7 +64,7 @@ def create_organization(
             "update users set hospital_id = %s, role = 'admin' where id = %s",
             (hospital["id"], user["id"]),
         )
-        ensure_default_medicines(connection, hospital["id"])
+        ensure_default_inventory(connection, hospital["id"])
         connection.execute(
             """
             update join_requests set status = 'rejected', resolved_at = now()

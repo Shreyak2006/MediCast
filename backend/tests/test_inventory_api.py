@@ -1,4 +1,4 @@
-"""End-to-end inventory API tests against a temporary hospital.
+"""End-to-end inventory and supply-plan API tests against a temporary hospital.
 
 Runs without pytest: `python backend/tests/test_inventory_api.py`.
 
@@ -21,8 +21,12 @@ sys.path.insert(0, str(_REPO_ROOT / "backend" / "src"))
 from app import inventory_repo  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.main import app  # noqa: E402
+from app.services.supply_catalog import CATALOG  # noqa: E402
 
 client = TestClient(app)
+
+DEFAULT_NAMES = {entry["name"] for entry in CATALOG}
+PARACETAMOL = "Paracetamol 500 mg tablets"
 
 
 def _insert_hospital(connection, label):
@@ -55,7 +59,7 @@ def _insert_hospital(connection, label):
             (token, user["id"]),
         )
         users[role] = {"id": int(user["id"]), "token": token}
-    inventory_repo.ensure_default_medicines(connection, hospital["id"])
+    inventory_repo.ensure_default_inventory(connection, hospital["id"])
     return int(hospital["id"]), users
 
 
@@ -102,66 +106,111 @@ def _items(response):
     return {item["medicine"]: item for item in response.json()}
 
 
-def test_inventory_requires_authentication():
-    response = client.get("/api/inventory")
-    assert response.status_code == 401
+def test_inventory_and_supply_plan_require_authentication():
+    assert client.get("/api/inventory").status_code == 401
+    assert client.get("/api/supply-plan").status_code == 401
 
 
 def test_member_can_read_but_cannot_mutate():
     with _api_fixture() as (_c, _a, users_a, _b, _users_b):
         member = _headers(users_a["staff"]["token"])
         assert client.get("/api/inventory", headers=member).status_code == 200
-        response = client.post(
-            "/api/inventory",
-            headers=member,
-            json={"medicine": "Dengue medicines", "quantity": 1},
+        assert client.get("/api/supply-plan", headers=member).status_code == 200
+
+        assert (
+            client.post(
+                "/api/inventory",
+                headers=member,
+                json={"medicine": PARACETAMOL, "quantity": 1},
+            ).status_code
+            == 403
         )
-        assert response.status_code == 403
+        assert (
+            client.put(
+                "/api/inventory/rates",
+                headers=member,
+                json={
+                    "medicine": PARACETAMOL,
+                    "disease": "dengue",
+                    "per_case": 12,
+                    "applies_to": "all",
+                    "applies_to_share": 1,
+                },
+            ).status_code
+            == 403
+        )
 
 
-def test_admin_stock_and_yearly_sales_flow():
+def test_admin_stock_rate_and_supply_plan_flow():
     with _api_fixture() as (connection, hospital_a, users_a, _b, _users_b):
         admin = _headers(users_a["admin"]["token"])
 
         added = client.post(
             "/api/inventory",
             headers=admin,
-            json={"medicine": "Dengue medicines", "quantity": 5, "yearly_sales": 1200},
+            json={"medicine": PARACETAMOL, "quantity": 5, "unit": "tablets"},
         )
         assert added.status_code == 200, added.text
         assert added.json()["quantity"] == 5
+        assert added.json()["unit"] == "tablets"
 
-        patched = client.patch(
-            "/api/inventory",
+        rated = client.put(
+            "/api/inventory/rates",
             headers=admin,
-            json={"medicine": "Dengue medicines", "yearly_sales": 2400},
+            json={
+                "medicine": PARACETAMOL,
+                "disease": "dengue",
+                "per_case": 14,
+                "applies_to": "all",
+                "applies_to_share": 1,
+            },
         )
-        assert patched.status_code == 200, patched.text
-        assert patched.json()["yearly_sales"] == 2400
+        assert rated.status_code == 200, rated.text
+        dengue_rate = next(
+            rate for rate in rated.json()["rates"] if rate["disease"] == "dengue"
+        )
+        assert dengue_rate["per_case"] == 14
 
         removed = client.post(
             "/api/inventory/remove",
             headers=admin,
-            json={"medicine": "Dengue medicines", "quantity": 2},
+            json={"medicine": PARACETAMOL, "quantity": 2},
         )
         assert removed.status_code == 200, removed.text
         assert removed.json()["quantity"] == 3
 
         items = _items(client.get("/api/inventory", headers=admin))
-        assert items["Dengue medicines"]["quantity"] == 3
-        assert items["Dengue medicines"]["yearly_sales"] == 2400
+        assert items[PARACETAMOL]["quantity"] == 3
+        assert items[PARACETAMOL]["unit"] == "tablets"
+        assert "Dengue medicines" not in items
+        assert "Cholera medicines" not in items
 
-        cover = client.get("/api/inventory/cover", headers=admin)
-        assert cover.status_code == 200, cover.text
-        cover_names = {item["name"] for item in cover.json()}
-        assert {"Dengue medicines", "Cholera medicines"} <= cover_names
+        plan = client.get(
+            "/api/supply-plan?month=2026-06&days=30", headers=admin
+        )
+        assert plan.status_code == 200, plan.text
+        body = plan.json()
+        assert body["year"] == 2026
+        assert body["month"] == 6
+        assert body["days"] == 30
+        assert body["state"] == "Karnataka"
+        dengue = next(
+            disease for disease in body["diseases"] if disease["disease"] == "dengue"
+        )
+        paracetamol = next(
+            item for item in dengue["items"] if item["medicine"] == PARACETAMOL
+        )
+        assert paracetamol["per_case"] == 14
+        assert paracetamol["on_hand"] == 3
+        assert paracetamol["required"] > 3
+        assert paracetamol["gap"] == paracetamol["required"] - 3
 
         medicine_id = connection.execute(
             """
             select id from medicines
-            where hospital_id = %s and lower(btrim(name)) = 'dengue medicines'
+            where hospital_id = %s and lower(btrim(name)) = lower(%s)
             """,
-            (hospital_a,),
+            (hospital_a, PARACETAMOL),
         ).fetchone()["id"]
         movements = connection.execute(
             """
@@ -176,6 +225,18 @@ def test_admin_stock_and_yearly_sales_flow():
         ]
 
 
+def test_supply_plan_validates_the_month_and_horizon():
+    with _api_fixture() as (_c, _a, users_a, _b, _users_b):
+        admin = _headers(users_a["admin"]["token"])
+        assert (
+            client.get("/api/supply-plan?month=2026-13", headers=admin).status_code
+            == 422
+        )
+        assert (
+            client.get("/api/supply-plan?days=14", headers=admin).status_code == 422
+        )
+
+
 def test_conflicts_and_unknown_medicines():
     with _api_fixture() as (_c, _a, users_a, _b, _users_b):
         admin = _headers(users_a["admin"]["token"])
@@ -183,21 +244,40 @@ def test_conflicts_and_unknown_medicines():
         too_much = client.post(
             "/api/inventory/remove",
             headers=admin,
-            json={"medicine": "Dengue medicines", "quantity": 99},
+            json={"medicine": PARACETAMOL, "quantity": 99},
         )
         assert too_much.status_code == 409
 
-        unknown_patch = client.patch(
-            "/api/inventory",
+        unknown_rate = client.put(
+            "/api/inventory/rates",
             headers=admin,
-            json={"medicine": "Not tracked", "yearly_sales": 10},
+            json={
+                "medicine": "Not tracked",
+                "disease": "dengue",
+                "per_case": 1,
+                "applies_to": "all",
+                "applies_to_share": 1,
+            },
         )
-        assert unknown_patch.status_code == 404
+        assert unknown_rate.status_code == 404
+
+        unknown_disease = client.put(
+            "/api/inventory/rates",
+            headers=admin,
+            json={
+                "medicine": PARACETAMOL,
+                "disease": "not-a-disease",
+                "per_case": 1,
+                "applies_to": "all",
+                "applies_to_share": 1,
+            },
+        )
+        assert unknown_disease.status_code == 422
 
         duplicate = client.post(
             "/api/medicines",
             headers=admin,
-            json={"medicine": "Dengue medicines"},
+            json={"medicine": PARACETAMOL},
         )
         assert duplicate.status_code == 409
 
@@ -210,7 +290,7 @@ def test_inventory_is_isolated_between_hospitals():
         created = client.post(
             "/api/inventory",
             headers=admin_a,
-            json={"medicine": "Paracetamol", "quantity": 4},
+            json={"medicine": "Paracetamol", "quantity": 4, "unit": "tablets"},
         )
         assert created.status_code == 200, created.text
 
@@ -220,7 +300,7 @@ def test_inventory_is_isolated_between_hospitals():
         assert "Paracetamol" not in items_b
 
 
-def test_new_organization_gets_default_medicines():
+def test_new_organization_gets_default_medicines_and_rates():
     email = f"org-{uuid4().hex}@example.com"
     connection = psycopg.connect(settings.database_url, row_factory=dict_row)
     hospital_id = None
@@ -248,8 +328,11 @@ def test_new_organization_gets_default_medicines():
         hospital_id = int(created.json()["id"])
 
         items = _items(client.get("/api/inventory", headers=_headers(token)))
-        assert set(items) == {"Dengue medicines", "Cholera medicines"}
+        assert set(items) == DEFAULT_NAMES
         assert all(item["quantity"] == 0 for item in items.values())
+        assert all(item["rates"] for item in items.values())
+        assert "Dengue medicines" not in items
+        assert "Cholera medicines" not in items
     finally:
         if token is not None:
             connection.execute("delete from sessions where token = %s", (token,))
@@ -271,7 +354,10 @@ def test_new_organization_gets_default_medicines():
             )
             connection.execute("delete from hospitals where id = %s", (hospital_id,))
         else:
-            connection.execute("delete from sessions where user_id in (select id from users where email = %s)", (email,))
+            connection.execute(
+                "delete from sessions where user_id in (select id from users where email = %s)",
+                (email,),
+            )
             connection.execute("delete from users where email = %s", (email,))
         connection.commit()
         connection.close()

@@ -1,0 +1,141 @@
+import type { SupplyPlanDisease } from '../api/inventory'
+import { getCoverInfoFromPlanItem } from '../lib/cover'
+import { diseaseLabel, formatAppliesTo } from '../lib/demand'
+import { formatNumber } from '../lib/format'
+import CoverStatus from './CoverStatus'
+
+type SupplyPlanTableProps = {
+  diseases: SupplyPlanDisease[]
+  emptyMessage?: string
+}
+
+function ExpectedCases({ disease }: { disease: SupplyPlanDisease }) {
+  if (disease.expected_cases === null) {
+    return (
+      <span className="text-xs text-muted">
+        {disease.reason ?? 'Forecast unavailable'}
+      </span>
+    )
+  }
+
+  return (
+    <span className="text-xs text-muted">
+      <span className="tabular-data font-semibold text-ink">
+        {formatNumber(disease.expected_cases, 1)}
+      </span>{' '}
+      expected cases
+    </span>
+  )
+}
+
+function SupplyPlanTable({
+  diseases,
+  emptyMessage = 'No demand rates have been configured yet.',
+}: SupplyPlanTableProps) {
+  if (diseases.length === 0) {
+    return (
+      <div className="rounded-md border border-dashed border-line bg-paper px-5 py-8 text-center text-sm text-muted">
+        {emptyMessage}
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      {diseases.map((disease) => (
+        <section key={disease.disease} aria-labelledby={`plan-${disease.disease}`}>
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <h3
+              id={`plan-${disease.disease}`}
+              className="text-sm font-semibold tracking-tight text-ink"
+            >
+              {diseaseLabel(disease.disease)}
+            </h3>
+            <ExpectedCases disease={disease} />
+          </div>
+
+          <div className="mt-3 overflow-hidden rounded-md border border-line bg-surface">
+            <div className="overflow-x-auto">
+              <table className="data-table min-w-[760px]">
+                <thead>
+                  <tr>
+                    <th scope="col" className="min-w-[220px]">
+                      Medicine
+                    </th>
+                    <th scope="col" className="min-w-[150px]">
+                      Applies to
+                    </th>
+                    <th scope="col" className="text-right">
+                      Per case
+                    </th>
+                    <th scope="col" className="text-right">
+                      Required
+                    </th>
+                    <th scope="col" className="text-right">
+                      On hand
+                    </th>
+                    <th scope="col" className="text-right">
+                      Gap
+                    </th>
+                    <th scope="col" className="min-w-[180px]">
+                      Cover
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {disease.items.map((item) => {
+                    const gap = item.gap ?? 0
+                    return (
+                      <tr key={`${disease.disease}-${item.medicine}`} className="align-top">
+                        <td>
+                          <p className="font-medium text-ink">{item.medicine}</p>
+                          <p className="mt-0.5 text-xs text-muted">{item.unit}</p>
+                        </td>
+                        <td className="text-sm text-muted">{formatAppliesTo(item)}</td>
+                        <td className="tabular-data text-right text-sm">
+                          {item.per_case === null ? (
+                            <span className="inline-flex rounded-full bg-paper px-2 py-0.5 text-[11px] font-medium text-muted ring-1 ring-inset ring-line">
+                              Set rate
+                            </span>
+                          ) : (
+                            <span className="font-medium text-ink">
+                              {formatNumber(item.per_case, 2)}
+                            </span>
+                          )}
+                        </td>
+                        <td className="tabular-data text-right text-sm font-medium text-ink">
+                          {item.required === null ? '—' : formatNumber(item.required)}
+                        </td>
+                        <td className="tabular-data text-right text-sm text-ink">
+                          {formatNumber(item.on_hand)}
+                        </td>
+                        <td
+                          className={`tabular-data text-right text-sm font-medium ${
+                            gap > 0 ? 'text-signal-low' : 'text-muted'
+                          }`}
+                        >
+                          {item.gap === null ? '—' : gap > 0 ? `+${formatNumber(gap)}` : '0'}
+                        </td>
+                        <td>
+                          <CoverStatus info={getCoverInfoFromPlanItem(item)} compact />
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      ))}
+
+      <p className="text-[11px] leading-5 text-muted">
+        Per-case values are provisional planning values. Items marked “Set rate”
+        are not estimated until a hospital admin enters a local value. Required
+        and Gap use the selected horizon; cover health uses a 30-day threshold.
+      </p>
+    </div>
+  )
+}
+
+export default SupplyPlanTable

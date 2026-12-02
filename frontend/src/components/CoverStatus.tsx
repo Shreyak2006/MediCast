@@ -14,7 +14,7 @@ const TONES: Record<CoverLevel, string> = {
 
 function CoverStatus({ info, compact = false }: CoverStatusProps) {
   const detail =
-    info.level === 'unknown' ? info.reason ?? 'Add yearly sales to estimate' : info.detail
+    info.level === 'unknown' ? info.reason ?? 'Set a per-case rate' : info.detail
 
   return (
     <div className="flex min-w-0 flex-col items-start gap-1">

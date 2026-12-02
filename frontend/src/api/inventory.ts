@@ -1,107 +1,119 @@
 import { apiRequest } from './http'
 
-export type InventoryItem = {
-  medicine: string
-  quantity: number
-  yearly_sales?: number | null
-}
+export type AppliesTo = 'all' | 'severe' | 'antibiotic' | 'under5' | 'group_a' | 'group_bc'
 
-export type CalculationInput = {
-  medicine: string
-  current_stock: number
-  yearly_sales: number
-  /** Planning horizon from 15 days to 365 days. */
-  days: number
-  /** Organization state; enables the state-month baseline and rainfall lookup. */
-  state?: string
-}
-
-export type SupplyLine = {
-  key: string
-  label: string
-  unit: string
-  quantity: number | null
-  applies_to: string
-  applies_to_share: number
+export type DemandRate = {
+  disease: string
   per_case: number | null
-  provisional: boolean
+  applies_to: AppliesTo
+  applies_to_share: number
   note?: string | null
 }
 
-export type CalculationResponse = {
-  status: string
-  daily_average?: number
-  seasonal_factor?: number
-  expected_daily_use?: number
-  target_stock?: number
-  shortfall?: number
-  baseline_source?: string
-  adjustment_applied?: boolean
-  capped?: boolean
-  predicted_cases?: number
-  forecast_cases?: number
-  horizon_days?: number
-  observations?: number
-  coverage_pct?: number
-  fallback_reason?: string
-  supplies?: SupplyLine[]
+export type InventoryItem = {
+  medicine: string
+  unit: string
+  quantity: number
+  is_active: boolean
+  rates: DemandRate[]
 }
 
-export type InventoryCoverItem = {
-  name: string
-  current_stock: number
-  target_stock?: number | null
-  shortfall?: number | null
-  expected_daily_use?: number | null
-  days_of_cover?: number | null
+export type SupplyPlanItem = {
+  medicine: string
+  unit: string
+  per_case: number | null
+  applies_to: AppliesTo
+  applies_to_share: number
+  required: number | null
+  on_hand: number
+  gap: number | null
+  days_of_cover: number | null
+  status: string
+  note?: string | null
+}
+
+export type SupplyPlanDisease = {
+  disease: string
+  expected_cases: number | null
   status: string
   reason?: string | null
+  items: SupplyPlanItem[]
+}
+
+export type SupplyPlanMedicine = {
+  medicine: string
+  unit: string
+  on_hand: number
+  required: number | null
+  gap: number | null
+  days_of_cover: number | null
+  status: string
+  diseases: string[]
+  has_unrated: boolean
+  has_no_forecast: boolean
+}
+
+export type SupplyPlan = {
+  year: number
+  month: number
+  days: number
+  state: string | null
+  diseases: SupplyPlanDisease[]
+  medicines: SupplyPlanMedicine[]
 }
 
 export function getInventory(): Promise<InventoryItem[]> {
   return apiRequest<InventoryItem[]>('/api/inventory')
 }
 
-export function getInventoryCover(): Promise<InventoryCoverItem[]> {
-  return apiRequest<InventoryCoverItem[]>('/api/inventory/cover')
+export function getSupplyPlan(input: {
+  month: string
+  days: number
+}): Promise<SupplyPlan> {
+  const params = new URLSearchParams({
+    month: input.month,
+    days: String(input.days),
+  })
+  return apiRequest<SupplyPlan>(`/api/supply-plan?${params.toString()}`)
 }
 
-export function addInventory(input: InventoryItem): Promise<InventoryItem> {
+export function addInventory(input: {
+  medicine: string
+  quantity: number
+  unit?: string
+}): Promise<InventoryItem> {
   return apiRequest<InventoryItem>('/api/inventory', {
     method: 'POST',
     body: JSON.stringify(input),
   })
 }
 
-export function removeInventory(input: InventoryItem): Promise<InventoryItem> {
+export function removeInventory(input: {
+  medicine: string
+  quantity: number
+}): Promise<InventoryItem> {
   return apiRequest<InventoryItem>('/api/inventory/remove', {
     method: 'POST',
     body: JSON.stringify(input),
   })
 }
 
-export function updateYearlySales(input: {
+export function updateDemandRate(input: {
   medicine: string
-  yearly_sales: number
+  disease: string
+  per_case: number | null
+  applies_to: AppliesTo
+  applies_to_share: number
 }): Promise<InventoryItem> {
-  return apiRequest<InventoryItem>('/api/inventory', {
-    method: 'PATCH',
+  return apiRequest<InventoryItem>('/api/inventory/rates', {
+    method: 'PUT',
     body: JSON.stringify(input),
   })
 }
 
-export function addMedicine(medicine: string, yearly_sales?: number): Promise<InventoryItem> {
+export function addMedicine(medicine: string, unit?: string): Promise<InventoryItem> {
   return apiRequest<InventoryItem>('/api/medicines', {
     method: 'POST',
-    body: JSON.stringify(
-      yearly_sales === undefined ? { medicine } : { medicine, yearly_sales },
-    ),
-  })
-}
-
-export function sendCalculation(input: CalculationInput): Promise<CalculationResponse> {
-  return apiRequest<CalculationResponse>('/api/calculate', {
-    method: 'POST',
-    body: JSON.stringify(input),
+    body: JSON.stringify(unit === undefined ? { medicine } : { medicine, unit }),
   })
 }

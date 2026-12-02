@@ -13,7 +13,7 @@ To keep diffs small, do not build a generic framework yet.
 - Copy the two disease-specific notebooks (prepare and train) with a disease suffix.
 - Write outputs with a disease suffix.
 - Keep `<disease>_model.json` in the **same schema** as `dengue_model.json`, so the prediction logic can be reused. The loader itself is currently a dengue-specific module-level singleton, so it needs a small refactor to hold several models (see section 6).
-- The backend currently chooses a calculation from the `medicine` string, not from a `disease` field. Decide whether to keep that pattern or add a `disease` request field (section 6).
+- The backend chooses a forecast by disease name. Medicines have per-disease demand rates, so a new disease is added to the forecast dispatcher and then rated against existing physical stock items.
 
 Parameterizing the notebooks into one script is a later cleanup, not part of adding a disease.
 
@@ -96,52 +96,58 @@ Then restart the backend. Models are loaded once at import time.
 
 ## 6. Backend changes
 
-Files to read first (checked against the current code):
+MediCast now plans **one disease with many medicines**. Adding a disease means
+teaching the forecast layer about it, then letting each hospital attach
+per-case rates to physical stock items. There are no `Dengue medicines` or
+`Cholera medicines` aggregate rows to add.
 
-- `backend/src/app/schemas.py` — `CalculationRequest` has `medicine`, not `disease`.
-- `backend/src/app/services/index.py` — dispatch is `if medicine == "Dengue medicines"`; everything else returns `{"status": "received"}`.
-- `backend/src/app/services/dengue_data.py` — hardcoded module-level model load, `NAME_MAPPING`, and `calculate_dengue`.
-- `backend/src/app/services/helpers/rain.py` — latest rainfall lookup.
-- `backend/src/app/routers/calculate.py` — request wiring and automatic rainfall lookup.
-- `frontend/src/api/inventory.ts` and `frontend/src/medicines.ts` — the client sends `medicine` and already lists `"TB medicines"`.
+Files to read first:
+
+- `backend/src/app/services/demand_plan.py` — dispatches forecasts by disease
+  and builds the plan.
+- `backend/src/app/services/dengue_data.py` — model loading and the
+  `dengue_expected_cases_for_horizon()` contract.
+- `backend/src/app/services/cholera.py` — the state-month mean forecast and its
+  unavailable statuses/reasons.
+- `backend/src/app/services/supply_catalog.py` — canonical medicines and
+  provisional per-disease rates.
+- `backend/src/app/schemas.py` — `SupplyPlanResponse`, `DemandRate`, and the
+  inventory/rate models.
+- `backend/src/app/migrations/006_supply_demand.sql` — the schema to copy when a
+  new disease needs rates seeded.
 
 What you will need to do:
 
-1. Refactor `dengue_data.py` so each disease loads its own model, for example:
+1. **Add the disease row.** Insert its lowercase name into `diseases` (matching
+   the names already used by the model artifacts and rates).
+2. **Add a horizon forecast helper.** It should accept `state`, `month`, `days`,
+   and `year`, and return expected cases. Follow
+   `dengue_expected_cases_for_horizon()` / `cholera_expected_cases_for_horizon()`.
+3. **Dispatch it in `_forecast()`.** Add a branch that returns
+   `(cases, "available", None)`. If the model cannot produce a number, return
+   `(None, <status>, <reason>)`; the planner turns that into `no_forecast`.
+4. **Seed demand rates.** Add the new disease's provisional rates to
+   `supply_catalog.py` and to a migration that follows `006_supply_demand.sql`.
+   A rate is per physical medicine, not per disease category. Use
+   `per_case = NULL` when the quantity must be set locally.
+5. **Update the UI labels.** Add the disease to `frontend/src/lib/demand.ts` so
+   the Calculator and Inventory rate editor show a readable name.
 
-   ```python
-   _MODELS = {
-       "dengue": load_model("dengue_model.json"),
-       "tb": load_model("tb_model.json"),
-   }
-   ```
-
-   Keep each model's lookup structures (`seasonal_table`, fallbacks, coefficients, clip bounds) in the same shape.
-
-2. Generalize `calculate_dengue` (or add a sibling) so it takes the selected model's structures instead of using the module-level dengue ones.
-
-3. Extend dispatch in `services/index.py`. Either:
-
-   - keep the current pattern and add `elif medicine == "TB medicines": ...`, or
-   - add a `disease` field to `CalculationRequest` defaulting to `"dengue"`, and update the frontend `CalculationInput` and calculator form to send it.
-
-   The first option is the smaller change and matches the existing API. The frontend currently sends only `medicine`, `current_stock`, `yearly_sales`, and `days`.
-
-4. If the disease has no weather term, skip the automatic rainfall lookup for it in `routers/calculate.py`. Note that the frontend does not currently send `state`, so the automatic lookup is only exercised by direct API callers today.
-
-5. Make an unknown disease/medicine return a clear error (or a documented `{"status": "received"}` response) instead of silently using dengue numbers.
-
-There are **no** dengue-specific stock-conversion constants to replicate. `calculate_dengue` works like this:
+The formula used by the plan is:
 
 ```text
-annual_mean     = mean of the 12 monthly seasonal values
-seasonal_factor = requested_month_value / annual_mean   (clamped to 0.25–4.0)
-daily_average   = yearly_sales / 365
-target_stock    = ceil(daily_average * seasonal_factor * days)
-shortfall       = max(0, target_stock - current_stock)
+required units = ceil(expected cases × applies_to_share × units per case)
+gap            = max(0, required units − on-hand stock)
 ```
 
-`yearly_sales` and `current_stock` come from the request, so the same conversion is valid for any disease; only the model's seasonal table and optional coefficients differ.
+`per_case = NULL` produces `needs_rate`. An unavailable forecast produces
+`no_forecast`. Neither case invents a quantity. If one medicine is shared with
+another disease and either rate or forecast is missing, the combined
+requirement is withheld instead of reporting a partial total.
+
+A medicine row belongs to a physical stock item and can have one rate per
+disease. Do not add a disease-specific stock row and do not reintroduce
+`yearly_sales` or `UNITS_PER_CASE`.
 
 If you add a new state spelling, update `NAME_MAPPING` in **all three** places: both preparation notebooks and `backend/src/app/services/dengue_data.py`.
 
@@ -160,10 +166,12 @@ Pipeline:
 
 Backend:
 
-- [ ] Model JSON copied and backend restarted
+- [ ] Disease row inserted and the model JSON copied; backend restarted
+- [ ] `GET /api/supply-plan` returns a group for the new disease
+- [ ] A missing forecast returns `no_forecast` with a reason, not a quantity
+- [ ] A medicine with `per_case = NULL` returns `needs_rate`
+- [ ] A shared medicine sums requirements across diseases but keeps one stock quantity
 - [ ] A dengue request still returns the same result as before the change
-- [ ] A request for the new disease returns a sensible `seasonal_factor`, `target_stock`, and `baseline_source`
-- [ ] A request with an unknown disease returns a clear error
 - [ ] A state with no seasonal row falls back (`baseline_source` shows it) instead of crashing
 
 ---
@@ -175,7 +183,9 @@ Backend:
 | Zero rows after filtering | `Disease` spelling or case does not match exactly |
 | Far fewer rows than expected | Name mismatch between sources, or (with weather) missing previous-month rainfall |
 | Test set under 30 rows | `TRAIN_END_YEAR` too high, or the disease has little recent data |
-| New disease returns dengue numbers | Backend still reads the hardcoded dengue model |
+| New disease never appears in the plan | No `diseases` row or no demand rate for that disease |
+| Plan says **No forecast** | `_forecast()` has no branch, or the model returns an unavailable status |
+| Plan says **Set rate** | `per_case` is `NULL`; an admin must set it in Inventory → Usage rate |
 | Predictions unchanged after retraining | JSON not copied, or backend not restarted |
 | Weather has no effect | State-month not complete in `rain_latest.json`, or weather is intentionally off for this disease |
 

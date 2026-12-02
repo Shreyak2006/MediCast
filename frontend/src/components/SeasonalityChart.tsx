@@ -15,6 +15,7 @@ import { formatNumber } from '../lib/format'
 type SeasonalityChartProps = {
   state?: string
   medicine?: string
+  disease?: string
 }
 
 type MonthOption = { key: string; label: string; fullLabel: string }
@@ -36,8 +37,9 @@ function getRecentMonths(count = 12): MonthOption[] {
   })
 }
 
-function SeasonalityChart({ state, medicine }: SeasonalityChartProps) {
-  const isDengue = !medicine || medicine === 'Dengue medicines'
+function SeasonalityChart({ state, medicine, disease }: SeasonalityChartProps) {
+  const selectedDisease = disease ?? (medicine === 'Dengue medicines' ? 'dengue' : medicine)
+  const isDengue = !selectedDisease || selectedDisease === 'dengue'
   const months = useMemo(() => getRecentMonths(12), [])
   const [selectedKey, setSelectedKey] = useState(months[months.length - 1].key)
   const [points, setPoints] = useState<SeasonPoint[]>([])
@@ -67,7 +69,7 @@ function SeasonalityChart({ state, medicine }: SeasonalityChartProps) {
 
   const selected = months.find((month) => month.key === selectedKey) ?? months[months.length - 1]
   const selectedValue = points.find((point) => point.key === selectedKey)?.cases ?? 0
-  const title = isDengue ? `Dengue seasonality · ${state ?? 'All states'}` : `Seasonality · ${medicine}`
+  const title = isDengue ? `Dengue seasonality · ${state ?? 'All states'}` : `Seasonality · ${selectedDisease}`
 
   return (
     <div className="rounded-md border border-line bg-surface p-5">

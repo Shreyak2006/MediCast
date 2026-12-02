@@ -6,7 +6,6 @@ Runs without pytest: `python backend/tests/test_cholera_baseline.py`.
 import calendar
 import csv
 import json
-import math
 import sys
 from datetime import date
 from pathlib import Path
@@ -15,9 +14,10 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_REPO_ROOT / "backend" / "src"))
 
 from app.services import cholera as cholera_service  # noqa: E402
-from app.services.cholera import calculate_cholera  # noqa: E402
-from app.services.dengue_data import calculate_dengue  # noqa: E402
-from app.services.index import calculate  # noqa: E402
+from app.services.cholera import (  # noqa: E402
+    calculate_cholera,
+    cholera_expected_cases_for_horizon,
+)
 
 ARTIFACT_PATH = _REPO_ROOT / "backend" / "src" / "app" / "data" / "cholera_model.json"
 SOURCE_CSV = _REPO_ROOT / "dataProcessing" / "cholera" / "processed" / "cholera_state_month.csv"
@@ -162,50 +162,12 @@ def test_available_predicted_cases_not_null():
     assert found
 
 
-def test_cholera_target_stock_uses_units_per_case():
+def test_cholera_horizon_forecast_scales_with_days():
     state, month, mean = _available_target()
-    factor = cholera_service.UNITS_PER_CASE["Cholera medicines"]
-    result = calculate_cholera(
-        state=state,
-        month=month,
-        medicine="Cholera medicines",
-    )
-    assert result["predicted_cases"] == mean
-    assert result["target_stock"] == math.ceil(mean * factor)
-    assert "shortfall" not in result
-
-
-def test_cholera_shortfall_zero_when_stock_exceeds_target():
-    state, month, mean = _available_target()
-    factor = cholera_service.UNITS_PER_CASE["Cholera medicines"]
-    target_stock = math.ceil(mean * factor)
-    result = calculate_cholera(
-        state=state,
-        month=month,
-        medicine="Cholera medicines",
-        current_stock=target_stock + 10,
-    )
-    assert result["target_stock"] == target_stock
-    assert result["shortfall"] == 0
-
-
-def test_cholera_target_scales_with_planning_horizon():
-    state, month, mean = _available_target()
-    factor = cholera_service.UNITS_PER_CASE["Cholera medicines"]
     days_in_month = calendar.monthrange(date.today().year, month)[1]
 
-    short = calculate_cholera(
-        state=state,
-        month=month,
-        medicine="Cholera medicines",
-        days=15,
-    )
-    long = calculate_cholera(
-        state=state,
-        month=month,
-        medicine="Cholera medicines",
-        days=365,
-    )
+    short = calculate_cholera(state=state, month=month, days=15)
+    long = calculate_cholera(state=state, month=month, days=365)
 
     assert short["horizon_days"] == 15
     assert long["horizon_days"] == 365
@@ -213,97 +175,33 @@ def test_cholera_target_scales_with_planning_horizon():
     assert abs(long["forecast_cases"] - mean * 365 / days_in_month) < 1e-9
     assert short["predicted_cases"] == mean
     assert long["predicted_cases"] == mean
-    assert short["target_stock"] == math.ceil(mean * factor * 15 / days_in_month)
-    assert long["target_stock"] == math.ceil(mean * factor * 365 / days_in_month)
-    assert long["target_stock"] > short["target_stock"]
+    assert "target_stock" not in short
+    assert "shortfall" not in long
 
 
-def test_calculation_request_bounds_15_days_to_one_year():
-    from pydantic import ValidationError
+def test_cholera_horizon_helper_returns_forecast_cases():
+    state, month, mean = _available_target()
+    days_in_month = calendar.monthrange(date.today().year, month)[1]
 
-    from app.schemas import CalculationRequest
-
-    base = {
-        "medicine": "Dengue medicines",
-        "current_stock": 0,
-        "yearly_sales": 1200,
-    }
-    for days in (15, 30, 365):
-        assert CalculationRequest(**base, days=days).days == days
-
-    for days in (14, 366, 0):
-        try:
-            CalculationRequest(**base, days=days)
-        except ValidationError:
-            continue
-        raise AssertionError(f"expected days={days} to be rejected")
-
-
-def test_cholera_without_current_stock_still_returns_target_stock():
-    state, month, _ = _available_target()
-    result = calculate_cholera(
+    cases, status, reason = cholera_expected_cases_for_horizon(
         state=state,
         month=month,
-        medicine="Cholera medicines",
+        days=30,
     )
-    assert result["predicted_cases"] is not None
-    assert "target_stock" in result
-    assert "shortfall" not in result
+    assert status == "available"
+    assert reason is None
+    assert abs(cases - mean * 30 / days_in_month) < 1e-9
 
 
-def test_dengue_unchanged():
-    out = calculate(
-        medicine="Dengue medicines",
-        current_stock=30,
-        yearly_sales=1200,
-        days=30,
-        state="Kerala",
-    )
-    assert "daily_average" in out and "seasonal_factor" in out and "target_stock" in out
-    out2 = calculate_dengue(
-        current_stock=30,
-        yearly_sales=1200,
-        days=30,
-        state="Kerala",
+def test_cholera_horizon_helper_returns_none_for_unavailable_forecast():
+    cases, status, reason = cholera_expected_cases_for_horizon(
+        state="StateWithNoData123",
         month=6,
-        rain_prev_departure=None,
-    )
-    assert out2["status"] in ("Order needed", "Stock sufficient")
-
-
-def test_dengue_horizon_scales_target_stock():
-    base = {
-        "current_stock": 0,
-        "yearly_sales": 3650,
-        "state": "Kerala",
-        "month": 6,
-        "rain_prev_departure": None,
-    }
-    short = calculate_dengue(**base, days=15)
-    long = calculate_dengue(**base, days=365)
-
-    assert short["target_stock"] == math.ceil(short["expected_daily_use"] * 15)
-    assert long["target_stock"] == math.ceil(long["expected_daily_use"] * 365)
-    assert long["target_stock"] > short["target_stock"]
-
-
-def test_dispatcher_routes_cholera():
-    out = calculate(
-        medicine="Cholera medicines",
-        current_stock=30,
-        yearly_sales=1200,
         days=30,
-        state="Karnataka",
-        month=6,
     )
-    assert out["status"] in (
-        "available",
-        "month_not_observed",
-        "insufficient_history",
-        "no_data",
-        "unknown_state",
-    )
-    assert "predicted_cases" in out and "fallback_reason" in out
+    assert cases is None
+    assert status == "unknown_state"
+    assert reason
 
 
 def test_state_normalization_accepts_case_and_whitespace_variants():
@@ -533,79 +431,10 @@ def test_non_available_statuses_never_predict():
             cholera_service._STATES.pop(key, None)
 
 
-def test_dispatcher_uses_current_month_when_month_is_none():
-    out = calculate(
-        medicine="Cholera medicines",
-        current_stock=0,
-        yearly_sales=0,
-        days=15,
-        state="Assam",
-        month=None,
-    )
-    assert out["month"] == date.today().month
-    assert out["status"] in (
-        "available",
-        "month_not_observed",
-        "insufficient_history",
-        "no_data",
-        "unknown_state",
-    )
-    assert "predicted_cases" in out
-
-
-def test_dispatcher_normalizes_state():
-    out = calculate(
-        medicine="Cholera medicines",
-        current_stock=0,
-        yearly_sales=0,
-        days=15,
-        state="  aSsAm ",
-        month=6,
-    )
-    assert out["state"] == "Assam"
-    assert out["status"] == "available"
-
-
-def test_cholera_request_skips_rain_lookup():
-    from app.routers import calculate as calculate_router
-    from app.schemas import CalculationRequest
-
-    calls = []
-    original = calculate_router.get_rain_prev_departure
-
-    def spy(state, year, month):
-        calls.append((state, year, month))
-        return 1.23
-
-    calculate_router.get_rain_prev_departure = spy
-    try:
-        cholera = calculate_router.calculate_request(
-            CalculationRequest(
-                medicine="Cholera medicines",
-                current_stock=0,
-                yearly_sales=1,
-                days=15,
-                state="Assam",
-            )
-        )
-        assert calls == [], "Cholera requests must not trigger the rainfall lookup"
-        assert "predicted_cases" in cholera
-
-        dengue = calculate_router.calculate_request(
-            CalculationRequest(
-                medicine="Dengue medicines",
-                current_stock=30,
-                yearly_sales=1200,
-                days=30,
-                state="Kerala",
-            )
-        )
-        assert calls and calls[0][0] == "Kerala", (
-            "Dengue requests must keep looking up rainfall"
-        )
-        assert "target_stock" in dengue
-    finally:
-        calculate_router.get_rain_prev_departure = original
+def test_current_month_can_be_supplied_explicitly():
+    result = calculate_cholera(state="Assam", month=date.today().month, days=15)
+    assert result["month"] == date.today().month
+    assert result["horizon_days"] == 15
 
 
 if __name__ == "__main__":

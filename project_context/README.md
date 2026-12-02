@@ -2,6 +2,14 @@
 
 This document explains how the data-processing pipeline works, how the backend works, how the frontend consumes the backend, and exactly which data-processing output the backend uses.
 
+> **Supply planning changed in migration 006.** The current model is one disease
+> with many medicines, per-disease rates in `medicine_demand_rates`, and a
+> disease-grouped `GET /api/supply-plan` response. Sections below that describe
+> `POST /api/calculate`, `services/index.py`, `yearly_sales`,
+> `UNITS_PER_CASE`, or `/api/inventory/cover` are historical. See
+> [`pages_README.md`](pages_README.md) and
+> [`calculator_README.md`](calculator_README.md) for the current contract.
+
 ## 1. Repository overview
 
 ```text
@@ -15,6 +23,8 @@ MediCast/
 The implementation record for Profile update history logs, the new Settings page, and dark mode lives in [`PLAN_update_history_settings_theme.md`](PLAN_update_history_settings_theme.md).
 
 For what the Dashboard, Calculator, and Inventory pages display and where each value comes from, see [`pages_README.md`](pages_README.md).
+
+For which states and districts the models actually cover, the tier rules, and how the counts are regenerated, see [`state_district_coverage_README.md`](state_district_coverage_README.md).
 
 The important boundary is:
 
@@ -196,7 +206,12 @@ Only complete state-months are used for the backend's automatic rainfall lookup.
 
 ## 3. Backend
 
-The backend is a FastAPI application under `backend/src/app/`. It uses two storage paths: authentication, organizations, join requests, update history, and inventory use the PostgreSQL `Medicast` database (sections 3.7–3.9), while calculations load JSON model artifacts copied from `dataProcessing/` (sections 3.2–3.6). Hand-run SQL migrations live under `backend/src/app/migrations/`.
+The backend is a FastAPI application under `backend/src/app/`. Authentication, organizations, join requests, update history, inventory, and per-case demand rates live in PostgreSQL (sections 3.7–3.9). Case forecasts come from JSON model artifacts copied from `dataProcessing/` (sections 3.2–3.6). Hand-run SQL migrations live under `backend/src/app/migrations/`.
+
+The current planning model is **one disease with many medicines**. A physical
+stock item such as ORS keeps one quantity and can have one demand rate per
+disease in `medicine_demand_rates`. See [`pages_README.md`](pages_README.md) for
+the full contract.
 
 ### 3.1 Structure
 
@@ -219,18 +234,21 @@ backend/src/app/
 │   ├── 002_hospital_details.sql / .down.sql
 │   ├── 003_auth_join_requests.sql / .down.sql
 │   ├── 004_update_logs.sql / .down.sql
-│   └── 005_inventory_persistence.sql / .down.sql
+│   ├── 005_inventory_persistence.sql / .down.sql
+│   └── 006_supply_demand.sql / .down.sql
 ├── routers/
-│   ├── inventory.py           # Inventory endpoints (add, remove, list)
-│   ├── calculate.py           # /api/calculate endpoint
+│   ├── inventory.py           # Stock list, add/remove, medicine create, rate edit
+│   ├── supply_plan.py         # GET /api/supply-plan
 │   ├── auth.py                # Signup, login, logout, /me, password change
 │   ├── organizations.py       # Create, join, read, edit, leave
 │   ├── admin.py               # Join requests and member management
-│   └── logs.py                # GET /api/logs/me
+│   ├── logs.py                # GET /api/logs/me
+│   └── analytics.py           # Dengue map and seasonality endpoints
 └── services/
-    ├── index.py               # Calculation dispatcher
-    ├── dengue_data.py         # Dengue model loading and prediction logic
-    ├── cholera.py             # Case-based Cholera forecast and stock target
+    ├── supply_catalog.py      # Canonical medicines and provisional rates
+    ├── demand_plan.py         # Per-disease supply-plan engine
+    ├── dengue_data.py         # Dengue model and horizon forecast
+    ├── cholera.py             # Cholera model and horizon forecast
     └── helpers/
         └── rain.py            # Latest rainfall lookup
 ```
@@ -319,171 +337,109 @@ The rows are indexed once as `(state, month) -> row`. The helper `get_rain_prev_
 3. Looks up the `(state, previous_month)` row.
 4. Returns `departure` only when the row exists, `is_complete` is true, and `departure` is not null; otherwise it returns `None`.
 
-### 3.4 `calculate_dengue` logic
+### 3.4 Dengue forecast
 
-`calculate_dengue` is a pure keyword-only function in `services/dengue_data.py`.
-
-Inputs:
-
-```python
-calculate_dengue(
-    *,
-    current_stock,
-    yearly_sales,
-    days,
-    state,
-    month,
-    rain_prev_departure,
-)
-```
-
-Calculation steps:
-
-1. Normalize `state`:
-   - trim and lowercase
-   - replace `&` with `and`
-   - collapse whitespace
-   - apply the same name mapping used by the preparation notebook
-2. Find the baseline `log_cases` for the requested state and month:
-   - `state_month` if present
-   - otherwise the month-level fallback
-   - otherwise the overall mean
-3. Convert the baseline to the case scale with `expm1`.
-4. Compute the annual mean from the twelve monthly baseline values.
-5. If `rain_prev_departure` is provided:
-   - clip it to the stored bounds
-   - add `intercept + slope * clipped_departure` to the baseline log value
-   - convert back with `expm1`
-6. Compute:
+`services/dengue_data.py` exposes
+`dengue_expected_cases_for_horizon(state, month, days, year)`:
 
 ```text
-seasonal_factor = requested_month_value / annual_mean
-seasonal_factor = clamp(seasonal_factor, 0.25, 4.0)
-
-daily_average = yearly_sales / 365
-expected_daily_use = daily_average * seasonal_factor
-target_stock = ceil(expected_daily_use * days)
-shortfall = max(0, target_stock - current_stock)
+baseline_log   = state-month mean, else month fallback, else overall mean
+adjusted_log   = baseline_log + intercept + slope × clipped_rain_departure
+monthly_cases  = expm1(adjusted_log)
+horizon_cases  = monthly_cases × days / days_in_selected_month
 ```
 
-7. Set status:
-   - `"Order needed"` when `shortfall > 0`
-   - `"Stock sufficient"` otherwise
+Rainfall is optional. `services/helpers/rain.py` looks up the previous month's
+`departure` in `rain_latest.json`; the adjustment applies only when that row is
+complete. The dengue model always provides a baseline, so it returns a number
+rather than `None`.
 
-The function returns:
+### 3.5 Cholera forecast
 
-```json
-{
-  "daily_average": 10.0,
-  "seasonal_factor": 1.0115,
-  "expected_daily_use": 10.115,
-  "target_stock": 304,
-  "shortfall": 274,
-  "status": "Order needed",
-  "baseline_source": "state_month",
-  "adjustment_applied": true,
-  "capped": false
-}
-```
-
-### 3.5 Request and response schemas
-
-`schemas.py` defines:
-
-- `CalculationRequest`
-  - `medicine`
-  - `current_stock`
-  - `yearly_sales`
-  - `days` (whole number, `15`–`365`; the planning horizon)
-  - optional `state`
-  - optional `month` (`1`-`12`)
-  - optional `rain_prev_departure`
-
-- `CalculationResult`
-  - `status`
-  - optional numeric fields returned by the dengue and cholera calculations (`target_stock`, `shortfall`, `predicted_cases`, `forecast_cases`, `horizon_days`, `observations`, `coverage_pct`)
-  - optional `baseline_source`, `adjustment_applied`, `capped`, and `fallback_reason`
-
-For the database-backed features, `schemas.py` also defines:
-
-- `SignupRequest` (`name`, `email`, `password`), `LoginRequest` (`email`, `password`)
-- `UserResponse`, `OrganizationResponse`, `MemberResponse`, `PendingRequestResponse`
-- `AuthState` (`user`, `organization`, `role`, `members`, `pending_join_code`) and `AuthResponse` (adds `token`)
-- `OrganizationCreate` (`name`, `state`, `district`, `pincode`, `hospital_type`) and `JoinRequestCreate` (`code`)
-- `UserUpdate` (`name`, `email`), `PasswordChange` (`current_password`, `new_password`), `OrganizationUpdate` (all create fields plus `code`), and `MemberUpdate` (`name`, `email`, `role`)
-
-### 3.6 `/api/calculate` route
-
-The route in `routers/calculate.py`:
-
-1. Determines the requested month, using the current calendar month when `month` is omitted.
-2. If `rain_prev_departure` is not supplied and `state` is present, calls `get_rain_prev_departure(state, current_year, month)` to fill it automatically.
-3. Calls the dispatcher in `services/index.py`.
-4. For `medicine == "Dengue medicines"`, the dispatcher calls `calculate_dengue` and returns the dengue result.
-5. For `medicine == "Cholera medicines"`, the dispatcher calls `calculate_cholera` with `medicine`, `current_stock`, and `days`; it returns the monthly `predicted_cases`, the horizon `forecast_cases`, case-based `target_stock`, and, when `current_stock` is supplied, `shortfall`.
-6. For any other medicine, it returns exactly `{"status": "received"}` as before.
-
-An explicit `rain_prev_departure` from the request always wins over the automatic lookup.
-
-Example request with automatic rainfall lookup:
-
-```json
-{
-  "medicine": "Dengue medicines",
-  "current_stock": 30,
-  "yearly_sales": 3650,
-  "days": 30,
-  "state": "Tamil Nadu",
-  "month": 7
-}
-```
-
-Example response:
-
-```json
-{
-  "status": "Order needed",
-  "daily_average": 10.0,
-  "seasonal_factor": 1.0115193544711978,
-  "expected_daily_use": 10.115193544711978,
-  "target_stock": 304,
-  "shortfall": 274,
-  "baseline_source": "state_month",
-  "adjustment_applied": true,
-  "capped": false
-}
-```
-
-Cholera does not use `yearly_sales`. `predicted_cases` remains the selected
-month's mean reported cases. When `days` is supplied, that monthly baseline is
-converted to a daily rate and projected across the horizon:
+`services/cholera.py` exposes
+`cholera_expected_cases_for_horizon(state, month, days, year)`:
 
 ```text
-forecast_cases = predicted_cases × days / days_in_selected_month
-target_stock   = ceil(forecast_cases × UNITS_PER_CASE[medicine])
-shortfall      = max(0, target_stock - current_stock)
+monthly_cases = observed state-month mean
+horizon_cases = monthly_cases × days / days_in_selected_month
 ```
 
-`horizon_days` and `forecast_cases` are returned alongside the unchanged monthly
-`predicted_cases`. `shortfall` is returned only when `current_stock` is supplied.
-The values in `UNITS_PER_CASE` are PLACEHOLDER values pending verification
-against WHO/hospital treatment guidelines. Direct service calls without `days`
-keep the original monthly target: `ceil(predicted_cases × units_per_case)`.
+A state-month needs at least two yearly observations. Missing observations are
+never zero-filled. Unknown states, insufficient history, and missing months
+return `None`, a status such as `unknown_state` or `insufficient_history`, and a
+human-readable reason. The planner turns that into `no_forecast` instead of a
+quantity.
 
-### 3.7 Inventory endpoints
+`calculate_cholera()` remains available for month-level diagnostics and returns
+the monthly baseline plus `forecast_cases`, `horizon_days`, and the forecast
+status. It no longer returns a stock target or shortfall because those depended
+on the removed one-medicine-per-case model.
 
-Inventory is stored in the PostgreSQL `medicines` table and scoped to the signed-in user's hospital. `backend/src/app/inventory_repo.py` owns the queries; `routers/inventory.py` handles HTTP concerns.
+### 3.6 Request and response schemas
 
-- `GET /api/inventory` — token required; returns the hospital's medicine rows.
+`schemas.py` defines the planning contract:
+
+- `InventoryItem` — `medicine`, `unit`, `quantity`, `is_active`, and a list of
+  `DemandRate` rows.
+- `DemandRate` — `disease`, optional `per_case` (`null` means set locally),
+  `applies_to`, `applies_to_share`, and optional `note`.
+- `InventoryUpdate` — `medicine`, positive `quantity`, optional `unit`.
+- `MedicineCreate` — `medicine`, optional `unit`.
+- `DemandRateUpdate` — `medicine`, `disease`, non-negative `per_case`, and
+  `applies_to_share` between 0 and 1.
+- `SupplyPlanItem` — one medicine row inside a disease group.
+- `SupplyPlanDisease` — `disease`, `expected_cases`, forecast `status`,
+  `reason`, and its `items`.
+- `SupplyPlanMedicine` — combined requirement for one physical stock item,
+  including `diseases`, `has_unrated`, and `has_no_forecast`.
+- `SupplyPlanResponse` — `year`, `month`, `days`, `state`, `diseases`, and
+  `medicines`.
+
+There is no `CalculationRequest` or `CalculationResult`; those belonged to the
+removed `/api/calculate` endpoint.
+
+### 3.7 Inventory, demand-rate, and supply-plan endpoints
+
+Inventory is stored in PostgreSQL and scoped to the signed-in user's hospital.
+`backend/src/app/inventory_repo.py` owns the queries, `routers/inventory.py`
+handles stock and rate writes, and `routers/supply_plan.py` serves the plan.
+
+- `GET /api/inventory` — any signed-in member; returns active and retired
+  medicine rows with units and demand rates.
 - `POST /api/medicines` — admin only; creates a medicine with quantity `0`.
-- `POST /api/inventory` — admin only; adds stock, creating the medicine when it does not exist. Writes a `stock_movements` row with reason `add`.
-- `POST /api/inventory/remove` — admin only; validates that the medicine exists and enough stock is available (404 / 409 otherwise). Writes a `stock_movements` row with reason `remove`.
-- `PATCH /api/inventory` — admin only; sets `yearly_sales` for an existing medicine.
-- `GET /api/inventory/cover` — token required; reads the hospital's inventory and runs the shared calculation with `days=30`.
+- `POST /api/inventory` — admin only; adds stock, creating the medicine when it
+  does not exist. Writes a `stock_movements` row with reason `add`.
+- `POST /api/inventory/remove` — admin only; validates the medicine and
+  available quantity (404 / 409 otherwise) and writes reason `remove`.
+- `PUT /api/inventory/rates` — admin only; upserts one rate for a
+  medicine/disease pair.
+- `GET /api/supply-plan?month=YYYY-MM&days=30` — any signed-in member; builds the
+  disease-grouped plan for the hospital state.
 
-Medicine names are matched with `lower(btrim(name))`, matching the unique index. New hospitals receive the two tracked rows (`Dengue medicines` and `Cholera medicines`) at quantity `0` from `ensure_default_medicines()`. Inventory survives restarts. Dengue calculations read `current_stock` from the request body; they do not read inventory storage directly. The auth, organization, and admin endpoints are documented separately in section 3.9.
+The planning formula is:
 
-Status codes: inventory reads return `401` without a valid session, mutations return `403` for non-admins, unknown medicines return `404`, and duplicate creation or over-removal returns `409`. Every add or remove also appends a `stock_movements` row in the same transaction.
+```text
+required units = ceil(expected cases × applies_to_share × units per case)
+disease gap    = max(0, required units − on-hand stock)
+combined gap   = max(0, summed requirement − one on-hand quantity)
+```
+
+`per_case = NULL` produces `needs_rate`; an unavailable forecast produces
+`no_forecast`. If a medicine is used by more than one disease and any of those
+rates or forecasts is missing, the combined requirement and gap are withheld
+(`null`) instead of reporting a partial total. Disease tables still show each
+complete disease row independently.
+
+Medicine names are matched with `lower(btrim(name))`, matching the unique index.
+New organizations receive the canonical catalog from
+`inventory_repo.ensure_default_inventory()` at quantity `0`. Retired aggregate
+rows stay visible in Inventory but are excluded from the plan. The auth,
+organization, and admin endpoints are documented in section 3.9.
+
+Status codes: inventory and plan reads return `401` without a valid session,
+mutations return `403` for non-admins, unknown medicines return `404`, and
+duplicate creation or over-removal returns `409`. Every add or remove appends a
+`stock_movements` row in the same transaction.
 
 ### 3.8 Database migrations
 
@@ -500,7 +456,9 @@ backend/src/app/migrations/
 ├── 004_update_logs.sql              # Update history table and indexes
 ├── 004_update_logs.down.sql         # Reverses 004_update_logs.sql
 ├── 005_inventory_persistence.sql    # yearly_sales, remove reason, cholera, default medicine rows
-└── 005_inventory_persistence.down.sql # Reverses the 005 schema changes
+├── 005_inventory_persistence.down.sql # Reverses the 005 schema changes
+├── 006_supply_demand.sql             # units, is_active, medicine_demand_rates, catalog seed
+└── 006_supply_demand.down.sql        # Reverses the 006 schema changes
 ```
 
 `001_init.sql` creates, in order:
@@ -547,7 +505,22 @@ Details:
 
 `004_update_logs.sql` adds an append-only `update_logs` table for profile, organization, member, join-request, and password changes. Each row stores the actor snapshot (`actor_user_id`, `actor_name`), a human-readable `section`, `action`, `subject_label`, `summary`, `changed_fields` JSON, and `changed_field_count`. The table has indexes for actor/history reads, hospital-wide reads, and section filtering. `004_update_logs.down.sql` drops only those indexes and the table. Password values and hashes are never written to this table.
 
-`005_inventory_persistence.sql` makes inventory durable and hospital-scoped. It adds `medicines.yearly_sales` (nullable, constrained to `>= 0`), expands `stock_movements.reason` to include `remove`, inserts the `cholera` disease row, and creates the two tracked medicine rows for every existing hospital at quantity `0`. `005_inventory_persistence.down.sql` drops `yearly_sales` and restores the original reason constraint, but intentionally leaves the seeded disease and medicine rows because they may already hold real stock and movements.
+`005_inventory_persistence.sql` makes inventory durable and hospital-scoped. It adds `medicines.yearly_sales` (nullable, constrained to `>= 0`, now deprecated), expands `stock_movements.reason` to include `remove`, inserts the `cholera` disease row, and creates the two tracked medicine rows for every existing hospital at quantity `0`. `005_inventory_persistence.down.sql` drops `yearly_sales` and restores the original reason constraint, but intentionally leaves the seeded disease and medicine rows because they may already hold real stock and movements.
+
+`006_supply_demand.sql` replaces the one-medicine-per-case model:
+
+- makes `medicines.unit` required and adds `medicines.is_active`;
+- drops `medicines.disease_id`;
+- creates `medicine_demand_rates`, unique on `(medicine_id, disease_id)`, with
+  `per_case`, `applies_to`, `applies_to_share`, `note`, and `is_active`;
+- seeds the canonical catalog and provisional rates for every existing hospital;
+- marks the old `Dengue medicines` and `Cholera medicines` rows inactive instead
+  of deleting them, preserving any stock or movement history for manual
+  transfer.
+
+`006_supply_demand.down.sql` drops `medicine_demand_rates` and restores
+`medicines.disease_id` and the nullable `unit`, but intentionally leaves the
+catalog medicine rows and their stock in place.
 
 Each file wraps everything in a single transaction (`begin`/`commit`) and uses plain statements without `if not exists`/`if exists`, so running a file twice fails loudly instead of silently skipping.
 
@@ -561,9 +534,10 @@ How to run:
 6. Open and execute `003_auth_join_requests.sql` to add the auth and join-request schema.
 7. Open and execute `004_update_logs.sql` to add the update-history table.
 8. Open and execute `005_inventory_persistence.sql` to add yearly sales, the removal reason, and the default tracked medicine rows.
-9. To undo, run the `.down.sql` files in reverse order: `005`, then `004`, then `003`, then `002`, then `001`.
+9. Open and execute `006_supply_demand.sql` to add units, active flags, demand rates, and the canonical catalog.
+10. To undo, run the `.down.sql` files in reverse order: `006`, then `005`, then `004`, then `003`, then `002`, then `001`.
 
-The same files can also be applied from the command line, for example `psql -d Medicast -f backend/src/app/migrations/005_inventory_persistence.sql`. The active application database has migrations 001–005 applied.
+The same files can also be applied from the command line, for example `psql -d Medicast -f backend/src/app/migrations/006_supply_demand.sql`. The active application database has migrations 001–006 applied.
 
 The backend reads the connection string from the `DATABASE_URL` environment variable (or `backend/.env`; see `backend/.env.example`). It defaults to `postgresql://postgres:postgres@localhost:5432/Medicast` for local development. dbmate is not used: these files do not follow dbmate's `<version>_<name>.up.sql` naming and dbmate would add its own `schema_migrations` tracking table. pgAdmin/psql remain the intended workflow.
 
@@ -621,9 +595,9 @@ The backend reads the connection string from the `DATABASE_URL` environment vari
 
 ## 4. Frontend
 
-The frontend is a React + Vite + TypeScript application under `frontend/src/`. It renders stock data, calculation results, and analytics served by the backend. It contains no model or rainfall logic of its own; the demand charts and India map call the backend analytics endpoints.
+The frontend is a React + Vite + TypeScript application under `frontend/src/`. It renders stock data, per-disease supply plans, and analytics served by the backend. It contains no model or rainfall logic of its own; the supply plan and India map call the backend endpoints.
 
-**Connection mode (section 4.8):** the frontend is connected to the backend. Auth, organizations, members, admin actions, inventory (including removals and yearly sales), and calculations all call the FastAPI API; only the session token is kept in `localStorage`. Inventory is persisted per hospital in PostgreSQL, and the India map, cover estimates, and seasonality are computed by the backend from its model artifacts rather than static frontend fixtures.
+**Connection mode (section 4.8):** the frontend is connected to the backend. Auth, organizations, members, admin actions, inventory, demand rates, and supply plans all call the FastAPI API; only the session token is kept in `localStorage`. Inventory and rates are persisted per hospital in PostgreSQL, and the India map and seasonality are computed by the backend from its model artifacts rather than static frontend fixtures.
 
 **Visual system:** a "clinical ledger" direction — warm paper background, deep pine ink, a single teal accent, IBM Plex Sans for interface text and IBM Plex Mono for dates, codes, and measurements. Surfaces use hairline rules and small radii instead of glassy cards. Shared primitives (`PageHeader`, `Panel`, `Field`, `Button`, `IconButton`, `Input`, `Select`, `Notice`, `StatusBadge`, `SearchInput`) live in `components/ui.tsx`; theme tokens live in `tailwind.config.ts` and `index.css`. Data is shown as counts and units rather than percentages. Organization, Profile, Settings, and Inventory are display-first, with compact icons revealing edit forms. A class-based dark palette keeps the same clinical identity rather than inverting it.
 
@@ -641,16 +615,17 @@ frontend/src/
 │   ├── logs.ts              # GET /api/logs/me
 │   └── inventory.ts         # Inventory + calculation API calls
 ├── lib/
-│   ├── cover.ts             # Days of cover + units needed for a 30-day target
+│   ├── cover.ts             # Cover labels/thresholds and plan helpers
+│   ├── demand.ts            # Disease and applies-to labels
 │   ├── format.ts            # Shared number and date formatting
 │   └── search.ts            # Accent-insensitive token search helpers
 ├── components/
 │   ├── ui.tsx               # Shared design primitives (headers, panels, fields, buttons)
 │   ├── NavBar.tsx           # Shared nav bar and profile dropdown
-│   ├── StockLedger.tsx      # Stock table with share bars and admin actions
+│   ├── StockLedger.tsx      # Inventory table with units, rates, and admin actions
+│   ├── SupplyPlanTable.tsx  # Disease-grouped supply-plan table
 │   ├── CoverStatus.tsx      # Cover badge with units needed/surplus
-│   ├── CoverageMeter.tsx    # Current vs target stock bar (calculator)
-│   ├── MonthlyUseChart.tsx  # On-hand vs target stock bars
+│   ├── CoverageMeter.tsx    # Legacy coverage bar kept for compatibility
 │   ├── IndiaDengueMap.tsx   # India choropleth of backend dengue predictions
 │   └── SeasonalityChart.tsx # 12-month line chart on the calculator
 ├── context/
@@ -668,9 +643,9 @@ frontend/src/
 │   ├── SignupPage.tsx       # Signup form
 │   ├── OrganizationPage.tsx # Create or join an organization
 │   ├── OrganizationInfoPage.tsx # Display-first organization record with compact edit mode
-│   ├── DashboardPage.tsx    # Stock ledger + cover + backend dengue map (GET /api/inventory)
-│   ├── InventoryPage.tsx    # Stock position, ledger, restock queue, and stock dialog
-│   ├── CalculatorPage.tsx   # Forecast result + backend seasonality chart
+│   ├── DashboardPage.tsx    # Disease-grouped supply plan + backend dengue map
+│   ├── InventoryPage.tsx    # Stock, units, per-case rate editor, and restock queue
+│   ├── CalculatorPage.tsx   # One disease’s plan + backend seasonality chart
 │   ├── ProfilePage.tsx      # Display-first account info, edit icon, and update history
 │   ├── SettingsPage.tsx     # Password form and appearance preference
 │   └── AdminPage.tsx        # Member list, join-request dialog, search, and row actions
@@ -684,13 +659,12 @@ HTTP calls are grouped by feature under `frontend/src/api/`. Every helper calls 
 
 | Function | Endpoint | Use |
 |---|---|---|
-| `getInventory()` | `GET /api/inventory` | Medicine list and stock levels |
-| `getInventoryCover()` | `GET /api/inventory/cover` | 30-day cover, target, and shortfall |
+| `getInventory()` | `GET /api/inventory` | Medicine list, units, and demand rates |
+| `getSupplyPlan()` | `GET /api/supply-plan` | Disease-grouped plan for a month/horizon |
 | `addMedicine()` | `POST /api/medicines` | Register a new medicine |
 | `addInventory()` | `POST /api/inventory` | Add stock for a medicine |
 | `removeInventory()` | `POST /api/inventory/remove` | Remove stock for a medicine |
-| `updateYearlySales()` | `PATCH /api/inventory` | Set a medicine's annual usage estimate |
-| `sendCalculation()` | `POST /api/calculate` | Submit a calculation with the organization's state |
+| `updateDemandRate()` | `PUT /api/inventory/rates` | Save units per case and applies-to share |
 | `signup()` / `login()` | `POST /api/auth/signup` / `/login` | Create a session |
 | `getMe()` | `GET /api/auth/me` | Restore the current session |
 | `updateProfile()` | `PUT /api/auth/me` | Save your name and email |
@@ -708,35 +682,22 @@ HTTP calls are grouped by feature under `frontend/src/api/`. Every helper calls 
 
 All calls share `api/http.ts`, which attaches the bearer token and surfaces backend error messages. The backend base URL comes from the `VITE_API_BASE_URL` environment variable and defaults to `http://localhost:8000`.
 
-The `CalculationResponse` type mirrors the backend's `CalculationResult`. Every field except `status` is optional because non-dengue medicines return only a status.
+The `SupplyPlan`, `SupplyPlanDisease`, `SupplyPlanMedicine`, `SupplyPlanItem`, `InventoryItem`, and `DemandRate` types in `api/inventory.ts` mirror the backend models.
 
 ### 4.3 Calculator flow
 
 `CalculatorPage` works as follows:
 
-1. On mount, it loads the medicine list with `getInventory()` and fills the medicine dropdown.
-2. The form collects:
-   - medicine (dropdown)
-   - current stock (whole number, 0 or greater)
-   - average sold per year (positive whole number)
-   - a planning horizon from 15 days to 1 year, chosen with presets for 15 days, 1 month, 3 months, 6 months, and 1 year, or entered as a custom whole number of days (defaults to 30)
-3. Inputs are validated client-side before submitting; horizons outside 15–365 days are rejected.
-4. On submit, it posts `medicine`, `current_stock`, `yearly_sales`, `days`, and the organization's `state` (when set) to `POST /api/calculate`.
-5. The result panel shows:
-   - a status badge (teal for `Stock sufficient`, amber otherwise)
-   - target stock as the lead figure for Dengue and other formula-driven medicines
-   - horizon-projected cases as the lead figure for Cholera, with the monthly baseline shown beside it
-   - a `CoverageMeter` comparing current stock with the target, labeling either the shortfall or the surplus
-   - the derivation: daily average, seasonal factor as a multiplier, expected daily use, and cover period (or monthly baseline, horizon, observations, and coverage score for Cholera)
-   - the baseline source as plain text (`state and month pattern`, `month pattern`, `overall pattern`, or `Cholera state-month mean`)
-   - a quiet provenance line for rainfall adjustment, seasonal-factor capping, and the placeholder units-per-case factor
-6. Changing any input clears the previous result so the coverage bar always uses the submitted figures.
-7. For non-dengue medicines other than Cholera, the backend returns only `{"status": "received"}`; the panel then shows a plain "Request received" message with no calculation details.
-8. A `SeasonalityChart` below the result shows a 12-month dengue pattern for the selected medicine's state from `GET /api/analytics/dengue-seasonality`, falling back to the national average. It does not change the calculation request.
+1. The form collects a disease (`dengue` or `cholera`), a month from the last 12 complete months, and a planning horizon (15, 30, 60, 90, 180, or 365 days).
+2. On submit it calls `getSupplyPlan({ month, days })` and stores the whole response.
+3. It selects the chosen disease from `plan.diseases` and renders the same `SupplyPlanTable` used on the Dashboard.
+4. The result panel shows expected cases (or the forecast reason), items below target, items needing a rate, and the disease’s medicine rows.
+5. A `SeasonalityChart` below the result shows the 12-month dengue pattern from `GET /api/analytics/dengue-seasonality`. It is shown for dengue only and does not change the plan request.
+6. Changing the disease, month, or horizon clears the previous result until the next submit.
 
-### 4.4 Calculation inputs
+### 4.4 Planning inputs
 
-The UI sends the organization's state and the selected planning horizon with every calculation. The backend uses the current calendar month when `month` is omitted, looks up the state-month baseline, and fills `rain_prev_departure` automatically from the rainfall artifact when possible. Direct API calls can still override `month` or pass an explicit `rain_prev_departure`. Without an organization state (for example, an account that has not joined one) the baseline falls back to the month-level or overall pattern. For Cholera, the monthly case baseline is projected across the submitted `days` value; no rainfall signal is used.
+The UI sends only `month` and `days`. The backend reads the organization state from PostgreSQL and chooses the forecast. There is no medicine-name selector, no current-stock input, and no yearly-sales input. On-hand stock comes from Inventory, and per-case values come from the rate editor. If the forecast is unavailable, the plan row shows **No forecast** rather than a quantity.
 
 ### 4.5 CORS
 
@@ -754,9 +715,9 @@ Routes and access rules:
 | `/login` | Public | Email and password form |
 | `/signup` | Public | Name, email, and password form |
 | `/organization` | Logged in, no organization | Choose Create Organization or Join Organization; redirects to `/dashboard` if one already exists |
-| `/dashboard` | Logged in + organization | Stock ledger + cover + backend dengue map |
-| `/inventory` | Logged in + organization | Read-only for members; admin add/remove stock and set yearly sales |
-| `/calculator` | Logged in + organization | Forecast result + backend seasonality chart |
+| `/dashboard` | Logged in + organization | Disease-grouped supply plan + backend dengue map |
+| `/inventory` | Logged in + organization | Read-only for members; admin add/remove stock and edit per-case rates |
+| `/calculator` | Logged in + organization | One disease’s supply plan + backend seasonality chart |
 | `/profile` | Logged in + organization | Display-first account details, edit icon for name/email, and update history |
 | `/settings` | Logged in | Password form and System/Light/Dark appearance control; no organization required |
 | `/organization-info` | Logged in + organization | Display-first organization record; admins edit via icon, members can leave |
@@ -769,7 +730,7 @@ Guards live in `App.tsx`:
 - `RequireOrganization` redirects logged-in users without an organization to `/organization` for all organization-dependent pages. `/settings` deliberately sits outside this guard so password and appearance changes work before joining an organization.
 - `AdminOnly` redirects non-admins from `/admin` to `/dashboard`.
 
-Dashboard, Inventory, and Calculator keep their original endpoints and data logic, but their presentation has been expanded with backend-provided charts and cover estimates (section 4.7). `AuthLayout` wraps all of them with the shared NavBar and page container.
+Dashboard, Inventory, and Calculator share the disease-first supply model: Dashboard and Calculator read `GET /api/supply-plan`, while Inventory reads and writes stock plus per-case rates. `AuthLayout` wraps all of them with the shared NavBar and page container.
 
 Client-side validation:
 
@@ -817,17 +778,32 @@ Flow details:
 
 ### 4.7 Analytics and inventory permissions
 
-Analytics and cover values come from the backend, not frontend fixtures:
+Analytics and plan values come from the backend, not frontend fixtures:
 
-- **Dashboard** shows a month selector, an on-hand vs target stock chart from `GET /api/inventory/cover`, and an India choropleth from `GET /api/analytics/dengue-states` with a top-five list and the organization's state outlined in amber. Map outlines come from `@svg-maps/india` and carry CC BY 4.0 attribution in the UI.
-- **Inventory** shows a `CoverStatus` badge per medicine: green for 30+ days, amber for 14–29 days, red for under 14 days. The estimate divides current stock by daily use derived from the medicine's `yearly_sales` and the dengue/cholera model. A compact **Stock position** strip totals medicines, units on hand, and units to restock; a **Restock queue** lists the extra units needed to reach a 30-day target, with a quick-fill icon for admins. The stock dialog accepts an existing medicine from a datalist or a new medicine name, previews before/after units and cover, and prefills suggested amounts. These are planning aids, not orders or dispensing logs.
-- **Calculator** shows a 12-month seasonality line from `GET /api/analytics/dengue-seasonality` for the selected medicine's state, or the national average when no state is set. The selected month is marked with an amber reference line.
-- Charts use `recharts`.
+- **Dashboard** shows a month selector, a planning-horizon selector, the
+  disease-grouped supply plan from `GET /api/supply-plan`, and an India
+  choropleth from `GET /api/analytics/dengue-states` with a top-five list and
+  the organization's state outlined in amber. Map outlines come from
+  `@svg-maps/india` and carry CC BY 4.0 attribution in the UI.
+- **Inventory** lists each physical medicine with its unit, on-hand quantity,
+  active/retired state, and disease rates. It shows a restock queue for the
+  current 30-day plan and warns when a retired aggregate row still holds stock.
+- **Calculator** shows one disease's plan and, for dengue, a 12-month
+  seasonality line from `GET /api/analytics/dengue-seasonality`.
+- Charts use `recharts`. There is no generic stock ledger on the Dashboard and
+  no total that adds tablets, litres, sets, courses, and blisters together.
 
 Inventory mutation is role-gated in both the UI and the backend:
 
-- **Admins** see **Add stock**, **Remove stock**, and **Set yearly sales** actions. The stock dialog is anchored near the top of the page over a blurred backdrop, supports all modes in one place, and can create a new medicine through `POST /api/inventory`. Removals call `POST /api/inventory/remove`, which validates the medicine and available quantity. Yearly-sales edits call `PATCH /api/inventory`. All writes go to PostgreSQL, and stock changes append a `stock_movements` audit row.
-- **Members** see a read-only ledger with no mutation controls and a notice directing them to an admin. The backend returns `403` if a member calls a mutation route directly.
+- **Admins** see **Add stock**, **Remove stock**, **Create medicine**, and
+  **Usage rate** actions. The dialog can create a medicine through
+  `POST /api/medicines`, add or remove stock through `POST /api/inventory` and
+  `POST /api/inventory/remove`, and save a per-disease rate through
+  `PUT /api/inventory/rates`. All writes go to PostgreSQL, and stock changes
+  append a `stock_movements` audit row.
+- **Members** see a read-only inventory with no mutation controls and a notice
+  directing them to an admin. The backend returns `403` if a member calls a
+  mutation route directly.
 
 ### 4.8 Connected mode
 
@@ -894,14 +870,14 @@ Raw daily rainfall CSV -------------+
                   backend/src/app/services/dengue_data.py
                                      |
                                      v
-                        POST /api/calculate
-                (request from CalculatorPage)
+                     GET /api/supply-plan
+          (DashboardPage and CalculatorPage)
                                      |
                                      v
-                       JSON calculation result
+             disease-grouped plan from demand_plan.py
                                      |
                                      v
-                   CalculatorPage result panel
+              SupplyPlanTable result panel
 
 
 Raw 2026 rainfall CSV
@@ -921,10 +897,10 @@ backend/src/app/data/rain_latest.json
 backend/src/app/services/helpers/rain.py
         |
         v
-POST /api/calculate
+GET /api/supply-plan
         |
         v
-JSON result rendered in CalculatorPage
+Plan rendered in DashboardPage / CalculatorPage
 ```
 
 The auth/organization flow uses PostgreSQL instead of the JSON artifacts:
@@ -962,6 +938,6 @@ In short:
 - `dataProcessing/` is the offline data and training pipeline.
 - The interfaces between data processing and the backend are the dengue model JSON and the latest rainfall JSON.
 - The backend performs lightweight lookups and arithmetic, with no data science libraries or runtime access to the raw data.
-- The rainfall lookup fills `rain_prev_departure` automatically when a state is provided and the request does not supply it.
-- The frontend is a thin client: it reads inventory, posts calculation requests, and renders the returned metrics, with no model or rainfall logic of its own.
+- The rainfall lookup fills `rain_prev_departure` automatically when a state is provided.
+- The frontend is a thin client: it reads inventory and supply plans, edits stock and rates, and renders the returned metrics, with no model or rainfall logic of its own.
 - `backend/src/app/migrations/` contains hand-run SQL migrations that prepare the PostgreSQL `Medicast` database (pgAdmin); the backend connects to it for auth, organization, join-request, update-history, and inventory data.

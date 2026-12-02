@@ -19,6 +19,10 @@ sys.path.insert(0, str(_REPO_ROOT / "backend" / "src"))
 
 from app import inventory_repo  # noqa: E402
 from app.config import settings  # noqa: E402
+from app.services.supply_catalog import CATALOG  # noqa: E402
+
+DEFAULT_NAMES = {entry["name"] for entry in CATALOG}
+PARACETAMOL = "Paracetamol 500 mg tablets"
 
 
 def _create_hospital(connection, label):
@@ -51,8 +55,8 @@ def _fixture():
     try:
         hospital_id, user_id = _create_hospital(connection, "A")
         other_hospital_id, other_user_id = _create_hospital(connection, "B")
-        inventory_repo.ensure_default_medicines(connection, hospital_id)
-        inventory_repo.ensure_default_medicines(connection, other_hospital_id)
+        inventory_repo.ensure_default_inventory(connection, hospital_id)
+        inventory_repo.ensure_default_inventory(connection, other_hospital_id)
         yield (
             connection,
             hospital_id,
@@ -77,47 +81,71 @@ def _medicine_id(connection, hospital_id, medicine):
     return int(row["id"])
 
 
+def _rates_by_disease(item):
+    return {rate["disease"]: rate for rate in item["rates"]}
+
+
 def test_defaults_are_created_once():
     with _fixture() as (connection, hospital_id, _user_id, _other_id, _other_user):
-        inventory_repo.ensure_default_medicines(connection, hospital_id)
+        inventory_repo.ensure_default_inventory(connection, hospital_id)
         items = inventory_repo.list_inventory(connection, hospital_id)
 
-        assert [item["medicine"] for item in items] == [
-            "Dengue medicines",
-            "Cholera medicines",
-        ]
+        assert {item["medicine"] for item in items} == DEFAULT_NAMES
         assert all(item["quantity"] == 0 for item in items)
-        assert all(item["yearly_sales"] is None for item in items)
+        assert all(item["unit"] for item in items)
+        assert all(item["is_active"] for item in items)
+        assert all(item["rates"] for item in items)
+        assert "Dengue medicines" not in {item["medicine"] for item in items}
+
+
+def test_seeded_rates_can_be_edited_and_are_not_overwritten():
+    with _fixture() as (connection, hospital_id, _user_id, _other_id, _other_user):
+        ors = inventory_repo.get_inventory_item(connection, hospital_id, "ORS")
+        rates = _rates_by_disease(ors)
+        assert rates["cholera"]["per_case"] == 10
+        assert rates["dengue"]["per_case"] is None
+
+        inventory_repo.set_demand_rate(
+            connection,
+            hospital_id,
+            "ORS",
+            "dengue",
+            2.5,
+            "group_bc",
+            0.25,
+        )
+        inventory_repo.ensure_default_inventory(connection, hospital_id)
+
+        edited = _rates_by_disease(
+            inventory_repo.get_inventory_item(connection, hospital_id, "ORS")
+        )["dengue"]
+        assert edited["per_case"] == 2.5
+        assert edited["applies_to"] == "group_bc"
+        assert edited["applies_to_share"] == 0.25
 
 
 def test_add_update_remove_and_movements():
     with _fixture() as (connection, hospital_id, user_id, _other_id, _other_user):
         first = inventory_repo.add_stock(
-            connection, hospital_id, "Dengue medicines", 10, 1200, user_id
+            connection, hospital_id, PARACETAMOL, 10, user_id
         )
-        assert first == {
-            "medicine": "Dengue medicines",
-            "quantity": 10,
-            "yearly_sales": 1200,
-        }
+        assert first["medicine"] == PARACETAMOL
+        assert first["quantity"] == 10
+        assert first["unit"] == "tablets"
+        assert first["is_active"] is True
 
         second = inventory_repo.add_stock(
-            connection, hospital_id, "Dengue medicines", 5, 9999, user_id
+            connection, hospital_id, PARACETAMOL, 5, user_id
         )
         assert second["quantity"] == 15
-        assert second["yearly_sales"] == 1200, "Existing yearly sales must be kept"
+        assert second["unit"] == "tablets"
 
         third = inventory_repo.remove_stock(
-            connection, hospital_id, "Dengue medicines", 3, user_id
+            connection, hospital_id, PARACETAMOL, 3, user_id
         )
         assert third["quantity"] == 12
 
-        updated = inventory_repo.set_yearly_sales(
-            connection, hospital_id, "Dengue medicines", 2400
-        )
-        assert updated["yearly_sales"] == 2400
-
-        medicine_id = _medicine_id(connection, hospital_id, "Dengue medicines")
+        medicine_id = _medicine_id(connection, hospital_id, PARACETAMOL)
         movements = connection.execute(
             """
             select old_quantity, new_quantity, change, reason
@@ -140,28 +168,27 @@ def test_add_update_remove_and_movements():
 def test_names_match_case_insensitively_and_trimmed():
     with _fixture() as (connection, hospital_id, user_id, _other_id, _other_user):
         item = inventory_repo.add_stock(
-            connection, hospital_id, "  dengue MEDICINES  ", 7, None, user_id
+            connection, hospital_id, "  paracetamol 500 MG TABLETS  ", 7, user_id
         )
-        assert item["medicine"] == "Dengue medicines"
+        assert item["medicine"] == PARACETAMOL
         assert item["quantity"] == 7
+        assert item["unit"] == "tablets"
 
         fetched = inventory_repo.get_inventory_item(
-            connection, hospital_id, " Dengue Medicines "
+            connection, hospital_id, " PARACETAMOL 500 mg tablets "
         )
-        assert fetched == {
-            "medicine": "Dengue medicines",
-            "quantity": 7,
-            "yearly_sales": None,
-        }
+        assert fetched["medicine"] == PARACETAMOL
+        assert fetched["quantity"] == 7
+        assert fetched["unit"] == "tablets"
 
 
 def test_inventory_is_scoped_to_the_hospital():
     with _fixture() as (connection, hospital_id, user_id, other_id, other_user):
         inventory_repo.add_stock(
-            connection, hospital_id, "Paracetamol", 4, None, user_id
+            connection, hospital_id, "Paracetamol", 4, user_id, "tablets"
         )
         inventory_repo.add_stock(
-            connection, other_id, "Paracetamol", 9, None, other_user
+            connection, other_id, "Paracetamol", 9, other_user, "tablets"
         )
 
         first = {
@@ -175,19 +202,20 @@ def test_inventory_is_scoped_to_the_hospital():
 
         assert first["Paracetamol"] == 4
         assert second["Paracetamol"] == 9
-        assert inventory_repo.get_inventory_item(
-            connection, hospital_id, "Cholera medicines"
-        )["quantity"] == 0
+        assert (
+            inventory_repo.get_inventory_item(connection, hospital_id, "ORS")[
+                "quantity"
+            ]
+            == 0
+        )
 
 
 def test_remove_more_than_available_is_rejected():
     with _fixture() as (connection, hospital_id, user_id, _other_id, _other_user):
-        inventory_repo.add_stock(
-            connection, hospital_id, "Dengue medicines", 2, None, user_id
-        )
+        inventory_repo.add_stock(connection, hospital_id, PARACETAMOL, 2, user_id)
         try:
             inventory_repo.remove_stock(
-                connection, hospital_id, "Dengue medicines", 3, user_id
+                connection, hospital_id, PARACETAMOL, 3, user_id
             )
         except inventory_repo.InsufficientStock:
             pass
@@ -195,7 +223,7 @@ def test_remove_more_than_available_is_rejected():
             raise AssertionError("expected InsufficientStock")
 
         item = inventory_repo.get_inventory_item(
-            connection, hospital_id, "Dengue medicines"
+            connection, hospital_id, PARACETAMOL
         )
         assert item["quantity"] == 2
 
@@ -203,41 +231,53 @@ def test_remove_more_than_available_is_rejected():
 def test_duplicate_create_is_rejected():
     with _fixture() as (connection, hospital_id, _user_id, _other_id, _other_user):
         try:
-            inventory_repo.create_medicine(
-                connection, hospital_id, "Dengue medicines"
-            )
+            inventory_repo.create_medicine(connection, hospital_id, PARACETAMOL)
         except inventory_repo.DuplicateMedicine:
             pass
         else:
             raise AssertionError("expected DuplicateMedicine")
 
 
-def test_custom_medicine_has_no_disease_mapping():
+def test_custom_medicine_starts_without_rates():
     with _fixture() as (connection, hospital_id, _user_id, _other_id, _other_user):
-        created = inventory_repo.create_medicine(connection, hospital_id, "Paracetamol")
+        created = inventory_repo.create_medicine(
+            connection, hospital_id, "Paracetamol", "tablets"
+        )
         assert created["quantity"] == 0
-        assert created["yearly_sales"] is None
+        assert created["unit"] == "tablets"
+        assert created["rates"] == []
+        assert created["is_active"] is True
 
-        row = connection.execute(
-            "select disease_id from medicines where id = %s",
-            (_medicine_id(connection, hospital_id, "Paracetamol"),),
-        ).fetchone()
-        assert row["disease_id"] is None
 
-        for medicine, disease in (
-            ("Dengue medicines", "dengue"),
-            ("Cholera medicines", "cholera"),
-        ):
-            mapped = connection.execute(
-                """
-                select d.name
-                from medicines m
-                join diseases d on d.id = m.disease_id
-                where m.id = %s
-                """,
-                (_medicine_id(connection, hospital_id, medicine),),
-            ).fetchone()
-            assert mapped["name"] == disease
+def test_custom_medicine_can_be_rated_for_a_disease():
+    with _fixture() as (connection, hospital_id, _user_id, _other_id, _other_user):
+        inventory_repo.create_medicine(connection, hospital_id, "Paracetamol", "tablets")
+        updated = inventory_repo.set_demand_rate(
+            connection,
+            hospital_id,
+            "Paracetamol",
+            "dengue",
+            12,
+            "all",
+            1,
+        )
+        rates = _rates_by_disease(updated)
+        assert rates["dengue"]["per_case"] == 12
+
+        try:
+            inventory_repo.set_demand_rate(
+                connection,
+                hospital_id,
+                "Paracetamol",
+                "not-a-disease",
+                1,
+                "all",
+                1,
+            )
+        except inventory_repo.DiseaseNotFound:
+            pass
+        else:
+            raise AssertionError("expected DiseaseNotFound")
 
 
 if __name__ == "__main__":

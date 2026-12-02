@@ -3,11 +3,11 @@ import type { FormEvent } from 'react'
 import {
   addInventory,
   getInventory,
-  getInventoryCover,
+  getSupplyPlan,
   removeInventory,
-  updateYearlySales,
+  updateDemandRate,
 } from '../api/inventory'
-import type { InventoryCoverItem, InventoryItem } from '../api/inventory'
+import type { AppliesTo, InventoryItem, SupplyPlan } from '../api/inventory'
 import CoverStatus from '../components/CoverStatus'
 import StockLedger from '../components/StockLedger'
 import type { StockAction } from '../components/StockLedger'
@@ -23,16 +23,33 @@ import {
   PencilIcon,
   PlusIcon,
   SearchInput,
+  Select,
   StatusBadge,
 } from '../components/ui'
 import { useAuth } from '../context/useAuth'
-import { getCoverInfoFromCover } from '../lib/cover'
+import {
+  getCoverInfoFromDays,
+  getCoverInfoFromPlanMedicine,
+  TARGET_DAYS,
+} from '../lib/cover'
+import {
+  APPLIES_TO_LABELS,
+  DEFAULT_SHARES,
+  DISEASES,
+  diseaseLabel,
+  formatAppliesTo,
+} from '../lib/demand'
 import { formatNumber } from '../lib/format'
 import { filterBySearch } from '../lib/search'
 
 const POSITIVE_WHOLE_NUMBER = /^\d+$/
 
-type InventoryDialogMode = StockAction | 'sales'
+type InventoryDialogMode = StockAction | 'rate'
+
+function currentMonthKey() {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+}
 
 function CloseIcon() {
   return (
@@ -78,7 +95,7 @@ function InventoryPage() {
   const isAdmin = role === 'admin'
 
   const [medicines, setMedicines] = useState<InventoryItem[]>([])
-  const [coverItems, setCoverItems] = useState<InventoryCoverItem[]>([])
+  const [plan, setPlan] = useState<SupplyPlan | null>(null)
   const [medicine, setMedicine] = useState('')
   const [isLoadingMedicines, setIsLoadingMedicines] = useState(true)
   const [medicinesError, setMedicinesError] = useState('')
@@ -86,32 +103,44 @@ function InventoryPage() {
 
   const [mode, setMode] = useState<InventoryDialogMode>('add')
   const [quantity, setQuantity] = useState('')
-  const [yearlySales, setYearlySales] = useState('')
+  const [unit, setUnit] = useState('units')
+  const [rateDisease, setRateDisease] = useState<string>('dengue')
+  const [perCase, setPerCase] = useState('')
+  const [appliesTo, setAppliesTo] = useState<AppliesTo>('all')
+  const [sharePercent, setSharePercent] = useState('100')
   const [error, setError] = useState('')
   const [confirmation, setConfirmation] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isModalOpen, setIsModalOpen] = useState(false)
 
   const isAdding = mode === 'add'
-  const isSettingSales = mode === 'sales'
+  const isSettingRate = mode === 'rate'
 
-  async function loadMedicines() {
+  async function loadData() {
     setIsLoadingMedicines(true)
     try {
-      const [items, cover] = await Promise.all([getInventory(), getInventoryCover()])
+      const [items, nextPlan] = await Promise.all([
+        getInventory(),
+        getSupplyPlan({ month: currentMonthKey(), days: TARGET_DAYS }),
+      ])
       setMedicines(items)
-      setCoverItems(cover)
-      setMedicine((current) => current || items[0]?.medicine || '')
+      setPlan(nextPlan)
+      setMedicine((current) => {
+        if (items.some((item) => item.medicine === current)) return current
+        return (
+          items.find((item) => item.is_active)?.medicine ?? items[0]?.medicine ?? ''
+        )
+      })
       setMedicinesError('')
     } catch {
-      setMedicinesError('Could not load medicines. Please try again later.')
+      setMedicinesError('Could not load inventory. Please try again later.')
     } finally {
       setIsLoadingMedicines(false)
     }
   }
 
   useEffect(() => {
-    void loadMedicines()
+    void loadData()
   }, [])
 
   useEffect(() => {
@@ -134,14 +163,24 @@ function InventoryPage() {
     }
   }, [isModalOpen])
 
+  function populateRateFields(item: InventoryItem | undefined, disease: string) {
+    const existing = item?.rates.find((rate) => rate.disease === disease)
+    if (existing) {
+      setPerCase(existing.per_case === null ? '' : String(existing.per_case))
+      setAppliesTo(existing.applies_to)
+      setSharePercent(String(Math.round(existing.applies_to_share * 100)))
+      return
+    }
+    setPerCase('')
+    setAppliesTo('all')
+    setSharePercent('100')
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setConfirmation('')
 
     const name = medicine.trim()
-    const value = quantity.trim()
-    const amount = Number(value)
-    const yearlySalesValue = yearlySales.trim()
     const selected = medicines.find((item) => item.medicine === name)
     const isNewMedicine = isAdding && !selected
 
@@ -150,76 +189,107 @@ function InventoryPage() {
       return
     }
 
-    if (isSettingSales) {
+    if (isSettingRate) {
       if (!selected) {
-        setError('Choose a tracked medicine to update.')
-        return
-      }
-      if (!POSITIVE_WHOLE_NUMBER.test(yearlySalesValue) || Number(yearlySalesValue) <= 0) {
-        setError('Average sold per year must be a positive whole number.')
-        return
-      }
-    } else {
-      if (!POSITIVE_WHOLE_NUMBER.test(value) || amount <= 0) {
-        setError(
-          isAdding
-            ? 'Quantity must be a positive whole number.'
-            : 'Enter a positive whole number of units to remove.',
-        )
+        setError('Choose a tracked medicine to set a rate.')
         return
       }
 
-      if (isNewMedicine && yearlySalesValue && !POSITIVE_WHOLE_NUMBER.test(yearlySalesValue)) {
-        setError('Average sold per year must be a whole number, 0 or greater.')
+      const perCaseValue = perCase.trim()
+      let parsedPerCase: number | null = null
+      if (perCaseValue !== '') {
+        const amount = Number(perCaseValue)
+        if (!Number.isFinite(amount) || amount < 0) {
+          setError('Units per case must be zero or greater, or blank to set locally.')
+          return
+        }
+        parsedPerCase = amount
+      }
+
+      const share = Number(sharePercent)
+      if (!Number.isFinite(share) || share < 0 || share > 100) {
+        setError('Share of cases must be between 0 and 100.')
         return
       }
 
-      if (!isAdding && (!selectedItem || amount > selectedItem.quantity)) {
-        setError(
-          selectedItem
-            ? `Only ${formatNumber(selectedItem.quantity)} units are available to remove.`
-            : 'Choose a tracked medicine to remove stock.',
+      setError('')
+      setIsSubmitting(true)
+
+      try {
+        await updateDemandRate({
+          medicine: name,
+          disease: rateDisease,
+          per_case: parsedPerCase,
+          applies_to: appliesTo,
+          applies_to_share: share / 100,
+        })
+        await loadData()
+        setConfirmation(
+          `Saved the ${diseaseLabel(rateDisease)} rate for ${name}.`,
         )
-        return
+        setIsModalOpen(false)
+      } catch (submitError) {
+        setError(
+          submitError instanceof Error
+            ? submitError.message
+            : 'Could not save the rate. Please try again.',
+        )
+      } finally {
+        setIsSubmitting(false)
       }
+      return
+    }
+
+    const value = quantity.trim()
+    const amount = Number(value)
+
+    if (!POSITIVE_WHOLE_NUMBER.test(value) || amount <= 0) {
+      setError(
+        isAdding
+          ? 'Quantity must be a positive whole number.'
+          : 'Enter a positive whole number of units to remove.',
+      )
+      return
+    }
+
+    if (!isAdding && (!selected || amount > selected.quantity)) {
+      setError(
+        selected
+          ? `Only ${formatNumber(selected.quantity)} ${selected.unit} are available to remove.`
+          : 'Choose a tracked medicine to remove stock.',
+      )
+      return
     }
 
     setError('')
     setIsSubmitting(true)
 
     try {
-      if (isSettingSales) {
-        await updateYearlySales({ medicine: name, yearly_sales: Number(yearlySalesValue) })
-      } else if (isAdding) {
+      if (isAdding) {
         await addInventory({
           medicine: name,
           quantity: amount,
-          ...(isNewMedicine && yearlySalesValue ? { yearly_sales: Number(yearlySalesValue) } : {}),
+          ...(isNewMedicine ? { unit: unit.trim() || 'units' } : {}),
         })
       } else {
         await removeInventory({ medicine: name, quantity: amount })
       }
 
-      await loadMedicines()
+      await loadData()
       setConfirmation(
-        isSettingSales
-          ? `Updated yearly sales for ${name} to ${formatNumber(Number(yearlySalesValue))}.`
-          : `${isAdding ? 'Added' : 'Removed'} ${formatNumber(amount)} units ${
-              isAdding ? 'to' : 'from'
-            } ${name}.`,
+        `${isAdding ? 'Added' : 'Removed'} ${formatNumber(amount)} ${
+          selected?.unit ?? unit.trim() ?? 'units'
+        } ${isAdding ? 'to' : 'from'} ${name}.`,
       )
       setQuantity('')
-      setYearlySales('')
       setIsModalOpen(false)
     } catch (submitError) {
       setError(
         submitError instanceof Error
           ? submitError.message
-          : isSettingSales
-            ? 'Could not update yearly sales. Please try again.'
-            : isAdding
-              ? 'Could not add stock. Please try again.'
-              : 'Could not remove stock. Please try again.',
+          : isAdding
+            ? 'Could not add stock. Please try again.'
+            : 'Could not remove stock. Please try again.',
       )
     } finally {
       setIsSubmitting(false)
@@ -232,16 +302,19 @@ function InventoryPage() {
     initialQuantity = '',
   ) {
     if (!isAdmin) return
-    const nextMedicine = medicineName ?? medicines[0]?.medicine ?? ''
+    const nextMedicine =
+      medicineName ??
+      medicines.find((item) => item.is_active)?.medicine ??
+      medicines[0]?.medicine ??
+      ''
     const selected = medicines.find((item) => item.medicine === nextMedicine)
+    const nextDisease = selected?.rates[0]?.disease ?? 'dengue'
     setMedicine(nextMedicine)
     setMode(action)
     setQuantity(initialQuantity)
-    setYearlySales(
-      action === 'sales' && selected?.yearly_sales != null
-        ? String(selected.yearly_sales)
-        : '',
-    )
+    setUnit(selected?.unit ?? 'units')
+    setRateDisease(nextDisease)
+    populateRateFields(selected, nextDisease)
     setError('')
     setConfirmation('')
     setIsModalOpen(true)
@@ -256,17 +329,27 @@ function InventoryPage() {
     const selected = medicines.find((item) => item.medicine === medicine.trim())
     setMode(nextMode)
     setQuantity('')
-    setYearlySales(
-      nextMode === 'sales' && selected?.yearly_sales != null
-        ? String(selected.yearly_sales)
-        : '',
-    )
     setError('')
+    if (nextMode === 'rate') {
+      const nextDisease = selected?.rates[0]?.disease ?? rateDisease
+      setRateDisease(nextDisease)
+      populateRateFields(selected, nextDisease)
+    }
   }
 
-  const totalUnits = medicines.reduce((sum, item) => sum + item.quantity, 0)
+  function changeRateDisease(disease: string) {
+    setRateDisease(disease)
+    populateRateFields(
+      medicines.find((item) => item.medicine === medicine.trim()),
+      disease,
+    )
+  }
+
   const coverByName = Object.fromEntries(
-    coverItems.map((item) => [item.name, getCoverInfoFromCover(item)]),
+    (plan?.medicines ?? []).map((item) => [
+      item.medicine,
+      getCoverInfoFromPlanMedicine(item),
+    ]),
   )
   const medicineName = medicine.trim()
   const selectedItem = medicines.find((item) => item.medicine === medicineName)
@@ -285,28 +368,35 @@ function InventoryPage() {
   const currentCover = coverByName[medicineName]
   const afterCover =
     previewQuantity !== null && currentCover && currentCover.targetUnits !== null
-      ? getCoverInfoFromCover({
-          name: medicineName,
-          current_stock: previewQuantity,
-          target_stock: currentCover.targetUnits,
-          shortfall:
-            currentCover.targetUnits === null
-              ? null
-              : Math.max(0, currentCover.targetUnits - previewQuantity),
-          expected_daily_use:
-            currentCover.targetUnits === null ? null : currentCover.targetUnits / 30,
-          days_of_cover:
-            currentCover.targetUnits === null || currentCover.targetUnits === 0
-              ? null
-              : (previewQuantity / (currentCover.targetUnits / 30)),
-          status: 'ok',
-          reason: currentCover.reason,
+      ? getCoverInfoFromDays({
+          days:
+            currentCover.targetUnits > 0
+              ? previewQuantity / (currentCover.targetUnits / TARGET_DAYS)
+              : TARGET_DAYS,
+          targetUnits: currentCover.targetUnits,
+          currentStock: previewQuantity,
+          unit: selectedItem?.unit ?? 'units',
         })
       : undefined
-  const visibleMedicines = filterBySearch(medicines, medicineQuery, (item) => [item.medicine])
-  const restockItems = coverItems.filter((item) => (item.shortfall ?? 0) > 0)
-  const visibleRestockItems = filterBySearch(restockItems, medicineQuery, (item) => [item.name])
-  const totalNeeded = restockItems.reduce((sum, item) => sum + (item.shortfall ?? 0), 0)
+  const visibleMedicines = filterBySearch(medicines, medicineQuery, (item) => [
+    item.medicine,
+    ...item.rates.map((rate) => diseaseLabel(rate.disease)),
+  ])
+  const restockItems = (plan?.medicines ?? []).filter((item) => (item.gap ?? 0) > 0)
+  const visibleRestockItems = filterBySearch(restockItems, medicineQuery, (item) => [
+    item.medicine,
+    ...item.diseases.map(diseaseLabel),
+  ])
+  const activeMedicines = medicines.filter((item) => item.is_active)
+  const needRateCount = activeMedicines.filter(
+    (item) =>
+      item.rates.length === 0 ||
+      item.rates.some((rate) => rate.per_case === null),
+  ).length
+  const belowTargetCount = restockItems.length
+  const retiredWithStock = medicines.filter(
+    (item) => !item.is_active && item.quantity > 0,
+  )
   const isNewMedicine = isAdding && medicineName.length > 0 && !selectedItem
   const formDisabled = isLoadingMedicines || (!isAdding && medicines.length === 0)
   const describedBy =
@@ -323,7 +413,7 @@ function InventoryPage() {
       <PageHeader
         kicker="Stock management"
         title="Inventory"
-        description="Track on-hand units, cover, and the stock needed to keep shelves ready."
+        description="Track on-hand items, the diseases they serve, and the stock needed for the current demand plan."
         actions={
           isAdmin ? (
             <div className="flex flex-wrap gap-2">
@@ -333,8 +423,8 @@ function InventoryPage() {
               <Button variant="secondary" onClick={() => openModal(undefined, 'remove')}>
                 <MinusIcon /> Remove stock
               </Button>
-              <Button variant="secondary" onClick={() => openModal(undefined, 'sales')}>
-                <PencilIcon /> Set yearly sales
+              <Button variant="secondary" onClick={() => openModal(undefined, 'rate')}>
+                <PencilIcon /> Set usage rate
               </Button>
             </div>
           ) : (
@@ -351,11 +441,21 @@ function InventoryPage() {
         </p>
       )}
 
+      {retiredWithStock.length > 0 && (
+        <Notice type="error">
+          {retiredWithStock.length === 1
+            ? `${retiredWithStock[0].medicine} is retired but still holds stock.`
+            : `${retiredWithStock.length} retired items still hold stock.`}{' '}
+          Transfer that quantity to a current medicine so it is counted in the
+          demand plan.
+        </Notice>
+      )}
+
       {!isLoadingMedicines && medicinesError && <Notice type="error">{medicinesError}</Notice>}
 
       <Panel
         title="Stock position"
-        description="Current units and the extra stock needed to reach 30-day cover."
+        description="Counts, not summed units: tablets, litres, and sets cannot be added together."
       >
         <div className="divide-y divide-line sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0">
           <Metric
@@ -364,15 +464,16 @@ function InventoryPage() {
             note="Items in this ledger"
           />
           <Metric
-            label="Units on hand"
-            value={formatNumber(totalUnits)}
-            note="Across all medicines"
+            label="Below target"
+            value={formatNumber(belowTargetCount)}
+            note="For the next 30 days"
+            tone={belowTargetCount > 0 ? 'warning' : 'default'}
           />
           <Metric
-            label="Units to restock"
-            value={formatNumber(totalNeeded)}
-            note="To reach 30-day cover"
-            tone={totalNeeded > 0 ? 'warning' : 'default'}
+            label="Need a rate"
+            value={formatNumber(needRateCount)}
+            note="Before their demand can be estimated"
+            tone={needRateCount > 0 ? 'warning' : 'default'}
           />
         </div>
       </Panel>
@@ -380,7 +481,7 @@ function InventoryPage() {
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <Panel
           title="Stock ledger"
-          description={`On-hand units and cover estimates for each medicine. Showing ${formatNumber(visibleMedicines.length)} of ${formatNumber(medicines.length)}.`}
+          description={`On-hand items, units, and the diseases they serve. Showing ${formatNumber(visibleMedicines.length)} of ${formatNumber(medicines.length)}.`}
           actions={
             <SearchInput
               id="inventory-search"
@@ -408,12 +509,15 @@ function InventoryPage() {
           )}
         </Panel>
 
-        <Panel title="Restock queue" description="Extra units needed to reach the 30-day target.">
+        <Panel
+          title="Restock queue"
+          description="Items with a gap in the current 30-day demand plan."
+        >
           {isLoadingMedicines ? (
             <p className="text-sm text-muted">Loading restock needs…</p>
           ) : restockItems.length === 0 ? (
             <div className="rounded-md border border-success-line bg-success-bg px-4 py-4 text-sm text-success-ink">
-              All medicines meet the 30-day target.
+              All rated medicines meet the 30-day target.
             </div>
           ) : visibleRestockItems.length === 0 ? (
             <div className="rounded-md border border-dashed border-line bg-paper px-4 py-6 text-center text-sm text-muted">
@@ -422,33 +526,37 @@ function InventoryPage() {
           ) : (
             <ul className="divide-y divide-line">
               {visibleRestockItems.map((item) => {
-                const cover = coverByName[item.name]
+                const cover = coverByName[item.medicine]
                 const days = cover?.days
-                const neededUnits = item.shortfall ?? 0
+                const neededUnits = item.gap ?? 0
                 return (
                   <li
-                    key={item.name}
+                    key={item.medicine}
                     className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-ink">{item.name}</p>
+                      <p className="truncate text-sm font-medium text-ink">{item.medicine}</p>
                       <p className="mt-1 text-xs text-muted">
                         {days === 0
                           ? 'No cover left'
                           : days === null || days === undefined
-                            ? 'Add yearly sales to estimate'
+                            ? 'Cover unavailable'
                             : `${formatNumber(days)} days cover`}
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       <p className="tabular-data text-sm font-medium text-signal-low">
                         +{formatNumber(neededUnits)}
-                        <span className="ml-1 text-[11px] font-normal text-muted">units</span>
+                        <span className="ml-1 text-[11px] font-normal text-muted">
+                          {item.unit}
+                        </span>
                       </p>
                       {isAdmin && (
                         <IconButton
-                          label={`Add ${formatNumber(neededUnits)} units of ${item.name}`}
-                          onClick={() => openModal(item.name, 'add', String(neededUnits))}
+                          label={`Add ${formatNumber(neededUnits)} ${item.unit} of ${item.medicine}`}
+                          onClick={() =>
+                            openModal(item.medicine, 'add', String(neededUnits))
+                          }
                         >
                           <PlusIcon />
                         </IconButton>
@@ -477,11 +585,15 @@ function InventoryPage() {
           >
             <Panel
               title={
-                isSettingSales ? 'Set yearly sales' : isAdding ? 'Add stock' : 'Remove stock'
+                isSettingRate
+                  ? 'Set usage rate'
+                  : isAdding
+                    ? 'Add stock'
+                    : 'Remove stock'
               }
               description={
-                isSettingSales
-                  ? 'Update the average units sold per year for an existing medicine.'
+                isSettingRate
+                  ? 'Choose how many units one case needs, and which cases the rate applies to.'
                   : isAdding
                     ? 'Record units received into this ledger.'
                     : 'Record units issued or used from this ledger.'
@@ -512,11 +624,11 @@ function InventoryPage() {
                   </Button>
                   <Button
                     type="button"
-                    variant={isSettingSales ? 'primary' : 'secondary'}
-                    onClick={() => switchMode('sales')}
+                    variant={isSettingRate ? 'primary' : 'secondary'}
+                    onClick={() => switchMode('rate')}
                     className="flex-1"
                   >
-                    Yearly sales
+                    Usage rate
                   </Button>
                 </div>
 
@@ -524,7 +636,7 @@ function InventoryPage() {
                   label="Medicine"
                   htmlFor="stock-medicine"
                   hint={
-                    isSettingSales
+                    isSettingRate
                       ? 'Choose a tracked medicine.'
                       : 'Choose a tracked medicine or type a new one.'
                   }
@@ -538,13 +650,12 @@ function InventoryPage() {
                       setMedicine(nextMedicine)
                       setError('')
                       setQuantity('')
-                      if (isSettingSales) {
-                        const selected = medicines.find(
-                          (item) => item.medicine === nextMedicine,
-                        )
-                        setYearlySales(
-                          selected?.yearly_sales != null ? String(selected.yearly_sales) : '',
-                        )
+                      const selected = medicines.find(
+                        (item) => item.medicine === nextMedicine,
+                      )
+                      setUnit(selected?.unit ?? 'units')
+                      if (isSettingRate) {
+                        populateRateFields(selected, rateDisease)
                       }
                     }}
                     disabled={isLoadingMedicines}
@@ -557,79 +668,191 @@ function InventoryPage() {
                   </datalist>
                 </Field>
 
-                {(isNewMedicine || isSettingSales) && (
-                  <Field
-                    label="Average sold per year"
-                    htmlFor="stock-yearly-sales"
-                    hint={
-                      isSettingSales
-                        ? 'Positive whole number used to estimate cover.'
-                        : 'Optional. Used to estimate cover and restock needs.'
-                    }
-                  >
-                    <Input
-                      id="stock-yearly-sales"
-                      type="number"
-                      min={isSettingSales ? '1' : '0'}
-                      step="1"
-                      inputMode="numeric"
-                      placeholder="e.g. 1200"
-                      value={yearlySales}
-                      onChange={(event) => {
-                        setYearlySales(event.target.value)
-                        setError('')
-                      }}
-                      disabled={formDisabled}
-                    />
-                  </Field>
+                {isSettingRate ? (
+                  <>
+                    <Field
+                      label="Disease"
+                      htmlFor="rate-disease"
+                      hint="Each rate belongs to one disease."
+                    >
+                      <Select
+                        id="rate-disease"
+                        value={rateDisease}
+                        onChange={(event) => changeRateDisease(event.target.value)}
+                        disabled={formDisabled}
+                      >
+                        {DISEASES.map((disease) => (
+                          <option key={disease} value={disease}>
+                            {diseaseLabel(disease)}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <Field
+                        label="Units per case"
+                        htmlFor="rate-per-case"
+                        hint="Blank means “set locally”."
+                      >
+                        <Input
+                          id="rate-per-case"
+                          type="number"
+                          min="0"
+                          step="any"
+                          inputMode="decimal"
+                          placeholder="e.g. 12"
+                          value={perCase}
+                          onChange={(event) => {
+                            setPerCase(event.target.value)
+                            setError('')
+                          }}
+                          disabled={formDisabled}
+                          className="tabular-data"
+                        />
+                      </Field>
+
+                      <Field
+                        label="Share of cases (%)"
+                        htmlFor="rate-share"
+                        hint="Severe only is usually 20%."
+                      >
+                        <Input
+                          id="rate-share"
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="any"
+                          inputMode="decimal"
+                          value={sharePercent}
+                          onChange={(event) => {
+                            setSharePercent(event.target.value)
+                            setError('')
+                          }}
+                          disabled={formDisabled}
+                          className="tabular-data"
+                        />
+                      </Field>
+                    </div>
+
+                    <Field
+                      label="Applies to"
+                      htmlFor="rate-applies-to"
+                      hint="Choosing a group loads its usual share."
+                    >
+                      <Select
+                        id="rate-applies-to"
+                        value={appliesTo}
+                        onChange={(event) => {
+                          const next = event.target.value as AppliesTo
+                          setAppliesTo(next)
+                          setSharePercent(String(Math.round(DEFAULT_SHARES[next] * 100)))
+                          setError('')
+                        }}
+                        disabled={formDisabled}
+                      >
+                        {(Object.keys(APPLIES_TO_LABELS) as AppliesTo[]).map((value) => (
+                          <option key={value} value={value}>
+                            {APPLIES_TO_LABELS[value]}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+
+                    {selectedItem && selectedItem.rates.length > 0 && (
+                      <div className="rounded-md border border-line bg-paper px-4 py-3 text-xs text-muted">
+                        <p className="font-medium text-ink">
+                          Current rates for {selectedItem.medicine}
+                        </p>
+                        <ul className="mt-2 space-y-1">
+                          {selectedItem.rates.map((rate) => (
+                            <li key={rate.disease}>
+                              {diseaseLabel(rate.disease)}:{' '}
+                              {rate.per_case === null
+                                ? 'set locally'
+                                : `${formatNumber(rate.per_case, 2)} ${selectedItem.unit} per case`}{' '}
+                              · {formatAppliesTo(rate)}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {isNewMedicine && (
+                      <Field
+                        label="Unit"
+                        htmlFor="stock-unit"
+                        hint="Tablets, litres, sets, courses, blisters…"
+                      >
+                        <Input
+                          id="stock-unit"
+                          value={unit}
+                          onChange={(event) => {
+                            setUnit(event.target.value)
+                            setError('')
+                          }}
+                          disabled={formDisabled}
+                          placeholder="e.g. tablets"
+                        />
+                      </Field>
+                    )}
+
+                    <Field
+                      label={
+                        isAdding
+                          ? `Units received${selectedItem ? ` (${selectedItem.unit})` : ''}`
+                          : `Units to remove${selectedItem ? ` (${selectedItem.unit})` : ''}`
+                      }
+                      htmlFor="stock-quantity"
+                      hint={
+                        isAdding
+                          ? 'Enter the number of units added to stock.'
+                          : `Up to ${formatNumber(selectedItem?.quantity ?? 0)} ${selectedItem?.unit ?? 'units'} available.`
+                      }
+                      error={error}
+                      errorId="stock-quantity-error"
+                    >
+                      <Input
+                        id="stock-quantity"
+                        type="number"
+                        min="1"
+                        max={isAdding ? undefined : selectedItem?.quantity}
+                        step="1"
+                        inputMode="numeric"
+                        placeholder={isAdding ? 'e.g. 50' : 'e.g. 10'}
+                        value={quantity}
+                        onChange={(event) => {
+                          setQuantity(event.target.value)
+                          setError('')
+                        }}
+                        disabled={formDisabled}
+                        aria-invalid={Boolean(error)}
+                        aria-describedby={describedBy}
+                        className="tabular-data"
+                      />
+                    </Field>
+                  </>
                 )}
 
-                {isSettingSales && error && <Notice type="error">{error}</Notice>}
+                {isSettingRate && error && <Notice type="error">{error}</Notice>}
 
-                {!isSettingSales && (
-                  <Field
-                    label={isAdding ? 'Units received' : 'Units to remove'}
-                    htmlFor="stock-quantity"
-                    hint={
-                      isAdding
-                        ? 'Enter the number of units added to stock.'
-                        : `Up to ${formatNumber(selectedItem?.quantity ?? 0)} units available.`
-                    }
-                    error={error}
-                    errorId="stock-quantity-error"
-                  >
-                  <Input
-                    id="stock-quantity"
-                    type="number"
-                    min="1"
-                    max={isAdding ? undefined : selectedItem?.quantity}
-                    step="1"
-                    inputMode="numeric"
-                    placeholder={isAdding ? 'e.g. 50' : 'e.g. 10'}
-                    value={quantity}
-                    onChange={(event) => {
-                      setQuantity(event.target.value)
-                      setError('')
-                    }}
-                    disabled={formDisabled}
-                    aria-invalid={Boolean(error)}
-                    aria-describedby={describedBy}
-                    className="tabular-data"
-                  />
-                  </Field>
-                )}
+                {!isSettingRate &&
+                  isAdding &&
+                  currentCover &&
+                  (currentCover.neededUnits ?? 0) > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setQuantity(String(currentCover.neededUnits))}
+                      className="inline-flex items-center rounded-md border border-accent/30 bg-accent-soft px-3 py-2 text-xs font-medium text-accent transition-colors hover:bg-accent-soft/70 focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none"
+                    >
+                      Use suggested {formatNumber(currentCover.neededUnits ?? 0)}{' '}
+                      {selectedItem?.unit ?? 'units'}
+                    </button>
+                  )}
 
-                {isAdding && currentCover && (currentCover.neededUnits ?? 0) > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setQuantity(String(currentCover.neededUnits))}
-                    className="inline-flex items-center rounded-md border border-accent/30 bg-accent-soft px-3 py-2 text-xs font-medium text-accent transition-colors hover:bg-accent-soft/70 focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none"
-                  >
-                    Use suggested {formatNumber(currentCover.neededUnits ?? 0)} units
-                  </button>
-                )}
-
-                {previewQuantity !== null && selectedItem && (
+                {!isSettingRate && previewQuantity !== null && selectedItem && (
                   <dl
                     id="stock-preview"
                     className="grid grid-cols-2 divide-x divide-line rounded-md border border-line bg-paper"
@@ -638,7 +861,9 @@ function InventoryPage() {
                       <dt className="record-label">Current stock</dt>
                       <dd className="tabular-data mt-1 text-xl font-semibold text-ink">
                         {formatNumber(selectedItem.quantity)}
-                        <span className="ml-1 text-xs font-normal text-muted">units</span>
+                        <span className="ml-1 text-xs font-normal text-muted">
+                          {selectedItem.unit}
+                        </span>
                       </dd>
                     </div>
                     <div className="px-4 py-3">
@@ -647,15 +872,17 @@ function InventoryPage() {
                         className={`tabular-data mt-1 text-xl font-semibold ${previewQuantity < 0 ? 'text-signal-low' : 'text-accent'}`}
                       >
                         {formatNumber(previewQuantity)}
-                        <span className="ml-1 text-xs font-normal text-muted">units</span>
+                        <span className="ml-1 text-xs font-normal text-muted">
+                          {selectedItem.unit}
+                        </span>
                       </dd>
                     </div>
                   </dl>
                 )}
 
-                {selectedItem && currentCover && (
+                {!isSettingRate && selectedItem && currentCover && (
                   <div id="stock-cover" className="rounded-md border border-line bg-surface p-4">
-                    <p className="record-label">Cover outlook · model estimate</p>
+                    <p className="record-label">Cover outlook · demand plan</p>
                     <div className="mt-3 grid gap-4 sm:grid-cols-2 sm:divide-x sm:divide-line">
                       <div>
                         <p className="text-xs text-muted">Now</p>
@@ -676,21 +903,25 @@ function InventoryPage() {
                     </div>
                     <p className="mt-3 text-[11px] text-muted">
                       {currentCover.level === 'unknown'
-                        ? currentCover.reason ?? 'Add yearly sales to estimate'
-                        : 'Basis: 30-day backend calculation'}
+                        ? currentCover.reason ?? 'Set a per-case rate to estimate cover'
+                        : 'Basis: 30-day demand plan'}
                     </p>
                   </div>
                 )}
 
-                <Button type="submit" className="w-full" disabled={isSubmitting || formDisabled}>
+                <Button
+                  type="submit"
+                  className="w-full"
+                  disabled={isSubmitting || formDisabled}
+                >
                   {isSubmitting
-                    ? isSettingSales
+                    ? isSettingRate
                       ? 'Saving…'
                       : isAdding
                         ? 'Adding…'
                         : 'Removing…'
-                    : isSettingSales
-                      ? 'Save yearly sales'
+                    : isSettingRate
+                      ? 'Save usage rate'
                       : isAdding
                         ? 'Add to stock'
                         : 'Remove from stock'}

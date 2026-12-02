@@ -25,7 +25,6 @@ Rules (approved plan):
 
 import calendar
 import json
-import math
 from datetime import date
 from pathlib import Path
 
@@ -36,11 +35,6 @@ _SUPPORTED_STATUSES = frozenset(
 )
 _BASELINE_SOURCE = "cholera_state_month_mean"
 
-# Placeholder conversion factors only; replace after clinical review.
-UNITS_PER_CASE = {
-    "Cholera medicines": 10,  # PLACEHOLDER - verify against WHO/hospital treatment guidelines
-}
-
 
 def _normalize_state(state):
     """Match state names case-insensitively, ignoring whitespace variations."""
@@ -50,9 +44,9 @@ def _normalize_state(state):
     return " ".join(state_key.split())
 
 
-def _days_in_month(month):
+def _days_in_month(month, year=None):
     """Calendar length of the selected baseline month."""
-    return calendar.monthrange(date.today().year, month)[1]
+    return calendar.monthrange(date.today().year if year is None else year, month)[1]
 
 
 def _validate_model(model):
@@ -193,9 +187,8 @@ def calculate_cholera(
     *,
     state: str | None,
     month: int,
-    medicine: str = "Cholera medicines",
-    current_stock: int | None = None,
     days: int | None = None,
+    year: int | None = None,
 ) -> dict:
     state_key = _normalize_state(state)
     info = _STATES.get(state_key) if state_key else None
@@ -276,16 +269,25 @@ def calculate_cholera(
     }
     if days is not None:
         result["horizon_days"] = days
-
-    units_per_case = UNITS_PER_CASE.get(medicine)
-    if predicted is not None and units_per_case is not None:
-        forecast_cases = predicted
-        if days is not None:
-            forecast_cases = predicted * days / _days_in_month(month)
-            result["forecast_cases"] = forecast_cases
-
-        result["target_stock"] = math.ceil(forecast_cases * units_per_case)
-        if current_stock is not None:
-            result["shortfall"] = max(0, result["target_stock"] - current_stock)
+        if predicted is not None:
+            result["forecast_cases"] = predicted * days / _days_in_month(month, year)
 
     return result
+
+
+def cholera_expected_cases_for_horizon(
+    *,
+    state: str | None,
+    month: int,
+    days: int,
+    year: int | None = None,
+) -> tuple[float | None, str, str | None]:
+    """Return horizon cases plus the forecast status and reason.
+
+    ``None`` means the forecast is unavailable; callers must not invent a
+    quantity in that case.
+    """
+    result = calculate_cholera(state=state, month=month, days=days, year=year)
+    if result["status"] != "available" or result.get("forecast_cases") is None:
+        return None, result["status"], result.get("fallback_reason")
+    return float(result["forecast_cases"]), result["status"], None

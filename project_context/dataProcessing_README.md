@@ -35,6 +35,18 @@ The pipeline is entirely offline. Nothing here runs inside the deployed backend.
 | `data_used/dengue_model.json` | `train_dengue_model.ipynb` | 197 seasonal rows + rainfall coefficients | Backend dengue calculation |
 | `data_used/rain_latest.json` | `prepare_rain_latest.ipynb` | 152 state-month records, 38 states, `2026-08` → `2026-11` | Backend automatic rainfall lookup |
 
+### Coverage report
+
+`dataProcessing/coverage_report.py` reads the two model artifacts and the raw
+CSVs to produce a reproducible list of which states and districts have usable
+data. It writes `project_context/state_district_coverage_README.md`,
+`data_used/coverage_report.json`, and `data_used/district_coverage.csv`.
+
+```bash
+python dataProcessing/coverage_report.py          # regenerate
+python dataProcessing/coverage_report.py --check  # CI staleness check
+```
+
 ---
 
 ## 2. Folder layout
@@ -462,6 +474,7 @@ python3 -m json.tool dataProcessing/data_used/rain_latest.json > /dev/null
 ## 13. Related files
 
 - `project_context/README.md` — overall project context, including backend and frontend.
-- `backend/src/app/services/dengue_data.py` — model loading, state normalization, and `calculate_dengue`.
+- `backend/src/app/services/dengue_data.py` — model loading, state normalization, and `dengue_expected_cases_for_horizon()`.
 - `backend/src/app/services/helpers/rain.py` — latest-rainfall lookup and completeness check.
-- `backend/src/app/routers/calculate.py` — automatic rainfall lookup wiring.
+- `backend/src/app/services/demand_plan.py` — links the dengue forecast to per-disease demand rates.
+- `backend/src/app/routers/supply_plan.py` — `GET /api/supply-plan`.

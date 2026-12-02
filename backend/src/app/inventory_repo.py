@@ -3,23 +3,39 @@
 Every query is scoped to a single hospital. Routers open one connection per
 request, so callers can combine reads, writes, and the stock-movement audit row
 in the same transaction.
+
+A medicine is a physical stock item. Its demand rates link that one item to one
+or more diseases, so a shared item such as ORS keeps a single quantity while
+serving both dengue and cholera.
 """
 
 from psycopg import Connection
 from psycopg.errors import UniqueViolation
 
-DEFAULT_MEDICINES = ("Dengue medicines", "Cholera medicines")
+from .services.supply_catalog import CATALOG
 
-_CATEGORY_DISEASES = {
-    "dengue medicines": "dengue",
-    "cholera medicines": "cholera",
-}
-
-_ITEM_COLUMNS = "id, name, quantity, yearly_sales"
+_RATES_SELECT = """
+select
+    r.id as rate_id,
+    r.per_case,
+    r.applies_to,
+    r.applies_to_share,
+    r.note,
+    d.name as disease
+from medicine_demand_rates r
+join diseases d on d.id = r.disease_id
+where r.medicine_id = %s
+  and r.is_active
+order by d.name, r.id
+"""
 
 
 class MedicineNotFound(Exception):
     """Raised when the hospital has no medicine with the requested name."""
+
+
+class DiseaseNotFound(Exception):
+    """Raised when the requested disease does not exist."""
 
 
 class DuplicateMedicine(Exception):
@@ -34,16 +50,29 @@ def normalize_medicine_name(medicine: str) -> str:
     return medicine.strip()
 
 
-def disease_name_for(medicine: str) -> str | None:
-    """Map the two tracked categories to their diseases; custom names are None."""
-    return _CATEGORY_DISEASES.get(normalize_medicine_name(medicine).lower())
+def _rates(connection: Connection, medicine_id: int) -> list[dict]:
+    rows = connection.execute(_RATES_SELECT, (medicine_id,)).fetchall()
+    return [
+        {
+            "disease": row["disease"],
+            "per_case": (
+                float(row["per_case"]) if row["per_case"] is not None else None
+            ),
+            "applies_to": row["applies_to"],
+            "applies_to_share": float(row["applies_to_share"]),
+            "note": row["note"],
+        }
+        for row in rows
+    ]
 
 
-def _item(row: dict) -> dict:
+def _item(connection: Connection, row: dict) -> dict:
     return {
         "medicine": row["name"],
+        "unit": row["unit"] or "units",
         "quantity": int(row["quantity"] or 0),
-        "yearly_sales": row["yearly_sales"],
+        "is_active": bool(row["is_active"]),
+        "rates": _rates(connection, int(row["id"])),
     }
 
 
@@ -57,7 +86,7 @@ def _select_medicine(
     lock = " for update" if for_update else ""
     return connection.execute(
         f"""
-        select {_ITEM_COLUMNS}
+        select id, name, unit, quantity, is_active
         from medicines
         where hospital_id = %s
           and lower(btrim(name)) = lower(btrim(%s))
@@ -69,56 +98,51 @@ def _select_medicine(
 
 def list_inventory(connection: Connection, hospital_id: int) -> list[dict]:
     rows = connection.execute(
-        f"""
-        select {_ITEM_COLUMNS}
+        """
+        select id, name, unit, quantity, is_active
         from medicines
         where hospital_id = %s
         order by
-            case lower(btrim(name))
-                when 'dengue medicines' then 0
-                when 'cholera medicines' then 1
-                else 2
-            end,
+            is_active desc,
             lower(btrim(name)),
             id
         """,
         (hospital_id,),
     ).fetchall()
-    return [_item(row) for row in rows]
+    return [_item(connection, row) for row in rows]
 
 
 def get_inventory_item(
     connection: Connection, hospital_id: int, medicine: str
 ) -> dict | None:
     row = _select_medicine(connection, hospital_id, medicine)
-    return _item(row) if row is not None else None
+    return _item(connection, row) if row is not None else None
 
 
 def create_medicine(
     connection: Connection,
     hospital_id: int,
     medicine: str,
-    yearly_sales: int | None = None,
+    unit: str = "units",
 ) -> dict:
     name = normalize_medicine_name(medicine)
     try:
-        row = connection.execute(
-            """
-            insert into medicines
-                (hospital_id, name, disease_id, quantity, yearly_sales)
-            values (
-                %s, %s,
-                (select id from diseases where lower(name) = %s),
-                0, %s
-            )
-            returning id, name, quantity, yearly_sales
-            """,
-            (hospital_id, name, disease_name_for(name), yearly_sales),
-        ).fetchone()
+        # A failed INSERT aborts the whole transaction in PostgreSQL. Scope the
+        # insert to a savepoint so a duplicate raises DuplicateMedicine without
+        # leaving the caller's transaction unusable.
+        with connection.transaction():
+            row = connection.execute(
+                """
+                insert into medicines (hospital_id, name, unit, quantity)
+                values (%s, %s, %s, 0)
+                returning id, name, unit, quantity, is_active
+                """,
+                (hospital_id, name, unit.strip() or "units"),
+            ).fetchone()
     except UniqueViolation as error:
         raise DuplicateMedicine(name) from error
 
-    return _item(row)
+    return _item(connection, row)
 
 
 def add_stock(
@@ -126,8 +150,8 @@ def add_stock(
     hospital_id: int,
     medicine: str,
     quantity: int,
-    yearly_sales: int | None,
     user_id: int,
+    unit: str = "units",
 ) -> dict:
     """Add stock, creating the medicine when it does not exist yet.
 
@@ -137,26 +161,13 @@ def add_stock(
     name = normalize_medicine_name(medicine)
     row = connection.execute(
         """
-        insert into medicines
-            (hospital_id, name, disease_id, quantity, yearly_sales)
-        values (
-            %s, %s,
-            (select id from diseases where lower(name) = %s),
-            %s, %s
-        )
+        insert into medicines (hospital_id, name, unit, quantity)
+        values (%s, %s, %s, %s)
         on conflict (hospital_id, lower(btrim(name))) do update
-        set quantity = medicines.quantity + excluded.quantity,
-            yearly_sales = coalesce(medicines.yearly_sales, excluded.yearly_sales)
-        returning id, name, quantity, yearly_sales, quantity - %s as old_quantity
+        set quantity = medicines.quantity + excluded.quantity
+        returning id, name, unit, quantity, is_active, quantity - %s as old_quantity
         """,
-        (
-            hospital_id,
-            name,
-            disease_name_for(name),
-            quantity,
-            yearly_sales,
-            quantity,
-        ),
+        (hospital_id, name, unit.strip() or "units", quantity, quantity),
     ).fetchone()
 
     _record_movement(
@@ -167,7 +178,7 @@ def add_stock(
         int(row["quantity"]),
         "add",
     )
-    return _item(row)
+    return _item(connection, row)
 
 
 def remove_stock(
@@ -191,7 +202,7 @@ def remove_stock(
         update medicines
         set quantity = %s
         where id = %s
-        returning id, name, quantity, yearly_sales
+        returning id, name, unit, quantity, is_active
         """,
         (old_quantity - quantity, row["id"]),
     ).fetchone()
@@ -203,54 +214,107 @@ def remove_stock(
         old_quantity - quantity,
         "remove",
     )
-    return _item(updated)
+    return _item(connection, updated)
 
 
-def set_yearly_sales(
+def set_demand_rate(
     connection: Connection,
     hospital_id: int,
     medicine: str,
-    yearly_sales: int,
+    disease: str,
+    per_case: float | None,
+    applies_to: str,
+    applies_to_share: float,
 ) -> dict:
-    row = connection.execute(
-        """
-        update medicines
-        set yearly_sales = %s
-        where hospital_id = %s
-          and lower(btrim(name)) = lower(btrim(%s))
-        returning id, name, quantity, yearly_sales
-        """,
-        (yearly_sales, hospital_id, medicine),
-    ).fetchone()
+    row = _select_medicine(connection, hospital_id, medicine)
     if row is None:
         raise MedicineNotFound(normalize_medicine_name(medicine))
-    return _item(row)
+
+    disease_row = connection.execute(
+        "select id from diseases where lower(name) = lower(%s)",
+        (disease,),
+    ).fetchone()
+    if disease_row is None:
+        raise DiseaseNotFound(disease)
+
+    connection.execute(
+        """
+        insert into medicine_demand_rates
+            (medicine_id, disease_id, per_case, applies_to, applies_to_share)
+        values (%s, %s, %s, %s, %s)
+        on conflict (medicine_id, disease_id) do update
+        set per_case = excluded.per_case,
+            applies_to = excluded.applies_to,
+            applies_to_share = excluded.applies_to_share,
+            is_active = true
+        """,
+        (
+            row["id"],
+            disease_row["id"],
+            per_case,
+            applies_to,
+            applies_to_share,
+        ),
+    )
+    return _item(connection, row)
 
 
-def ensure_default_medicines(connection: Connection, hospital_id: int) -> None:
-    """Create the two tracked category rows for a hospital when missing."""
-    for medicine in DEFAULT_MEDICINES:
+def ensure_default_inventory(connection: Connection, hospital_id: int) -> None:
+    """Seed the canonical medicine catalog and its rates for a hospital.
+
+    Existing rows are left untouched: this is safe to call more than once and
+    never overwrites stock, units, or an edited rate.
+    """
+    for disease in ("dengue", "cholera"):
         connection.execute(
             """
-            insert into medicines (hospital_id, name, disease_id, quantity)
-            select %s, %s, d.id, 0
-            from diseases d
-            where lower(d.name) = %s
-              and not exists (
-                  select 1
-                  from medicines m
-                  where m.hospital_id = %s
-                    and lower(btrim(m.name)) = lower(btrim(%s))
-              )
+            insert into diseases (name)
+            select %s
+            where not exists (
+                select 1 from diseases where lower(name) = %s
+            )
             """,
-            (
-                hospital_id,
-                medicine,
-                disease_name_for(medicine),
-                hospital_id,
-                medicine,
-            ),
+            (disease, disease),
         )
+
+    for entry in CATALOG:
+        connection.execute(
+            """
+            insert into medicines (hospital_id, name, unit, quantity)
+            select %s, %s, %s, 0
+            where not exists (
+                select 1
+                from medicines
+                where hospital_id = %s
+                  and lower(btrim(name)) = lower(btrim(%s))
+            )
+            """,
+            (hospital_id, entry["name"], entry["unit"], hospital_id, entry["name"]),
+        )
+        medicine_row = _select_medicine(connection, hospital_id, entry["name"])
+        if medicine_row is None:
+            continue
+
+        for rate in entry["rates"]:
+            connection.execute(
+                """
+                insert into medicine_demand_rates
+                    (medicine_id, disease_id, per_case, applies_to,
+                     applies_to_share, note)
+                select %s, d.id, %s, %s, %s, %s
+                from diseases d
+                where lower(d.name) = %s
+                on conflict (medicine_id, disease_id) do nothing
+                """,
+                (
+                    medicine_row["id"],
+                    rate["per_case"],
+                    rate["applies_to"],
+                    rate["applies_to_share"],
+                    rate["note"],
+                    rate["disease"],
+                ),
+            )
 
 
 def _record_movement(
