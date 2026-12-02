@@ -461,7 +461,7 @@ function InventoryPage() {
           <Metric
             label="Medicines"
             value={formatNumber(medicines.length)}
-            note="Items in this ledger"
+            note="Items tracked for this hospital"
           />
           <Metric
             label="Below target"
@@ -480,7 +480,7 @@ function InventoryPage() {
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <Panel
-          title="Stock ledger"
+          title="Stock items"
           description={`On-hand items, units, and the diseases they serve. Showing ${formatNumber(visibleMedicines.length)} of ${formatNumber(medicines.length)}.`}
           actions={
             <SearchInput
@@ -493,7 +493,7 @@ function InventoryPage() {
           }
         >
           {isLoadingMedicines ? (
-            <p className="text-sm text-muted">Loading stock ledger…</p>
+            <p className="text-sm text-muted">Loading stock items…</p>
           ) : (
             <StockLedger
               items={visibleMedicines}

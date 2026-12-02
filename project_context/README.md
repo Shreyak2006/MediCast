@@ -622,7 +622,7 @@ frontend/src/
 ├── components/
 │   ├── ui.tsx               # Shared design primitives (headers, panels, fields, buttons)
 │   ├── NavBar.tsx           # Shared nav bar and profile dropdown
-│   ├── StockLedger.tsx      # Inventory table with units, rates, and admin actions
+│   ├── StockLedger.tsx      # Current-stock table with units, rates, and admin actions
 │   ├── SupplyPlanTable.tsx  # Disease-grouped supply-plan table
 │   ├── CoverStatus.tsx      # Cover badge with units needed/surplus
 │   ├── CoverageMeter.tsx    # Legacy coverage bar kept for compatibility
@@ -795,11 +795,11 @@ Analytics and plan values come from the backend, not frontend fixtures:
 
 Inventory mutation is role-gated in both the UI and the backend:
 
-- **Admins** see **Add stock**, **Remove stock**, **Create medicine**, and
-  **Usage rate** actions. The dialog can create a medicine through
-  `POST /api/medicines`, add or remove stock through `POST /api/inventory` and
-  `POST /api/inventory/remove`, and save a per-disease rate through
-  `PUT /api/inventory/rates`. All writes go to PostgreSQL, and stock changes
+- **Admins** see **Add stock**, **Remove stock**, and **Set usage rate**
+  actions. Adding stock under a new name creates that medicine through
+  `POST /api/inventory`; `POST /api/medicines` can also register an item at
+  zero stock. Removals use `POST /api/inventory/remove`, and per-disease rates
+  use `PUT /api/inventory/rates`. All writes go to PostgreSQL, and stock changes
   append a `stock_movements` audit row.
 - **Members** see a read-only inventory with no mutation controls and a notice
   directing them to an admin. The backend returns `403` if a member calls a
@@ -834,7 +834,7 @@ Search is client-side and uses the shared helpers in `src/lib/search.ts` and the
 
 Search is available in:
 
-- **Inventory** — filters both the stock ledger and the restock queue by medicine name; the ledger header shows visible versus total medicines.
+- **Inventory** — filters both the stock items and the restock queue by medicine name; the table header shows visible versus total medicines.
 - **Admin** — filters the member list by name, email, and role, and filters the join-request dialog by requester name and email.
 - **Profile → Update history** — filters timeline entries by summary, section, action, subject, actor, and changed-field labels.
 

@@ -186,7 +186,7 @@ The page shows three counts, not a total of mixed units:
 | **Below target** | Medicines with a combined gap in the current 30-day plan |
 | **Need a rate** | Active medicines with no rate, or with an unrated disease rate |
 
-### 5.2 Stock ledger
+### 5.2 Stock items
 
 `StockLedger` lists:
 
@@ -201,7 +201,7 @@ Admin actions open one dialog with three modes:
 
 | Mode | Effect | API |
 |---|---|---|
-| Add stock | Increments an existing item or creates a new medicine | `POST /api/inventory` |
+| Add stock | Increments an existing item or creates a medicine when the name is new | `POST /api/inventory` |
 | Remove stock | Decrements stock and rejects removals above the available quantity | `POST /api/inventory/remove` |
 | Usage rate | Saves units per case and the share of cases for one disease | `PUT /api/inventory/rates` |
 
