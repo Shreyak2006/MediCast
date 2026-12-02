@@ -14,6 +14,8 @@ MediCast/
 
 The implementation record for Profile update history logs, the new Settings page, and dark mode lives in [`PLAN_update_history_settings_theme.md`](PLAN_update_history_settings_theme.md).
 
+For what the Dashboard, Calculator, and Inventory pages display and where each value comes from, see [`pages_README.md`](pages_README.md).
+
 The important boundary is:
 
 - `dataProcessing/` produces the trained dengue model and the latest rainfall table.
@@ -194,7 +196,7 @@ Only complete state-months are used for the backend's automatic rainfall lookup.
 
 ## 3. Backend
 
-The backend is a FastAPI application under `backend/src/app/`. It has two storage paths: the calculation/inventory features use JSON files and an in-memory dict (sections 3.2–3.7), while authentication, organizations, join requests, and update history use the PostgreSQL `Medicast` database (sections 3.8–3.9). Hand-run SQL migrations live under `backend/src/app/migrations/`.
+The backend is a FastAPI application under `backend/src/app/`. It uses two storage paths: authentication, organizations, join requests, update history, and inventory use the PostgreSQL `Medicast` database (sections 3.7–3.9), while calculations load JSON model artifacts copied from `dataProcessing/` (sections 3.2–3.6). Hand-run SQL migrations live under `backend/src/app/migrations/`.
 
 ### 3.1 Structure
 
@@ -207,7 +209,7 @@ backend/src/app/
 ├── dependencies.py            # get_token / get_current_user / get_admin_user guards
 ├── auth_state.py              # Builds the shared user/org/role/members response
 ├── schemas.py                 # Pydantic request/response models
-├── store.py                   # In-memory inventory (unchanged)
+├── inventory_repo.py          # PostgreSQL inventory queries, scoped by hospital
 ├── update_logs.py             # Update-log diff and insert helpers
 ├── data/
 │   ├── dengue_model.json      # Copy of the trained model
@@ -216,7 +218,8 @@ backend/src/app/
 │   ├── 001_init.sql / .down.sql
 │   ├── 002_hospital_details.sql / .down.sql
 │   ├── 003_auth_join_requests.sql / .down.sql
-│   └── 004_update_logs.sql / .down.sql
+│   ├── 004_update_logs.sql / .down.sql
+│   └── 005_inventory_persistence.sql / .down.sql
 ├── routers/
 │   ├── inventory.py           # Inventory endpoints (add, remove, list)
 │   ├── calculate.py           # /api/calculate endpoint
@@ -469,18 +472,22 @@ keep the original monthly target: `ceil(predicted_cases × units_per_case)`.
 
 ### 3.7 Inventory endpoints
 
-Inventory endpoints are unchanged and use in-memory storage in `store.py`:
+Inventory is stored in the PostgreSQL `medicines` table and scoped to the signed-in user's hospital. `backend/src/app/inventory_repo.py` owns the queries; `routers/inventory.py` handles HTTP concerns.
 
-- `GET /api/inventory`
-- `POST /api/medicines`
-- `POST /api/inventory`
-- `POST /api/inventory/remove` — validates that the medicine exists and that enough stock is available (404 / 409 otherwise)
+- `GET /api/inventory` — token required; returns the hospital's medicine rows.
+- `POST /api/medicines` — admin only; creates a medicine with quantity `0`.
+- `POST /api/inventory` — admin only; adds stock, creating the medicine when it does not exist. Writes a `stock_movements` row with reason `add`.
+- `POST /api/inventory/remove` — admin only; validates that the medicine exists and enough stock is available (404 / 409 otherwise). Writes a `stock_movements` row with reason `remove`.
+- `PATCH /api/inventory` — admin only; sets `yearly_sales` for an existing medicine.
+- `GET /api/inventory/cover` — token required; reads the hospital's inventory and runs the shared calculation with `days=30`.
 
-The inventory resets when the backend restarts. Dengue calculations read `current_stock` from the request body; they do not read inventory storage directly. The auth, organization, and admin endpoints are documented separately in section 3.9.
+Medicine names are matched with `lower(btrim(name))`, matching the unique index. New hospitals receive the two tracked rows (`Dengue medicines` and `Cholera medicines`) at quantity `0` from `ensure_default_medicines()`. Inventory survives restarts. Dengue calculations read `current_stock` from the request body; they do not read inventory storage directly. The auth, organization, and admin endpoints are documented separately in section 3.9.
+
+Status codes: inventory reads return `401` without a valid session, mutations return `403` for non-admins, unknown medicines return `404`, and duplicate creation or over-removal returns `409`. Every add or remove also appends a `stock_movements` row in the same transaction.
 
 ### 3.8 Database migrations
 
-The project's PostgreSQL database (`Medicast`) already exists and is managed in pgAdmin. `backend/src/app/migrations/` contains plain SQL migrations that are run by hand from pgAdmin's Query Tool. The backend connects to this database with `psycopg` and reads/writes these tables for authentication, organizations, join requests, and update history (plus the `sessions` and `join_requests` tables added by migration `003` and `update_logs` added by `004`).
+The project's PostgreSQL database (`Medicast`) already exists and is managed in pgAdmin. `backend/src/app/migrations/` contains plain SQL migrations that are run by hand from pgAdmin's Query Tool. The backend connects to this database with `psycopg` and reads/writes these tables for authentication, organizations, join requests, update history, and inventory (plus the `sessions` and `join_requests` tables added by migration `003`, `update_logs` added by `004`, and inventory persistence added by `005`).
 
 ```text
 backend/src/app/migrations/
@@ -491,7 +498,9 @@ backend/src/app/migrations/
 ├── 003_auth_join_requests.sql       # Nullable hospital_id, sessions, join_requests
 ├── 003_auth_join_requests.down.sql  # Reverses 003_auth_join_requests.sql
 ├── 004_update_logs.sql              # Update history table and indexes
-└── 004_update_logs.down.sql         # Reverses 004_update_logs.sql
+├── 004_update_logs.down.sql         # Reverses 004_update_logs.sql
+├── 005_inventory_persistence.sql    # yearly_sales, remove reason, cholera, default medicine rows
+└── 005_inventory_persistence.down.sql # Reverses the 005 schema changes
 ```
 
 `001_init.sql` creates, in order:
@@ -499,7 +508,7 @@ backend/src/app/migrations/
 | Table | Purpose |
 |---|---|
 | `hospitals` | Hospitals with `state`, optional `district`, and a unique `join_code` |
-| `diseases` | Disease reference table, seeded with `dengue` and `tb` |
+| `diseases` | Disease reference table, seeded with `dengue` and `tb` (`cholera` added by `005`) |
 | `users` | Hospital staff with roles (`admin`/`staff`) and unique lowercased emails |
 | `medicines` | Per-hospital medicine stock lines; names unique per hospital ignoring case and outer spaces |
 | `stock_movements` | Append-only stock audit log (`old_quantity`, `new_quantity`, `change`, `reason`) |
@@ -538,6 +547,8 @@ Details:
 
 `004_update_logs.sql` adds an append-only `update_logs` table for profile, organization, member, join-request, and password changes. Each row stores the actor snapshot (`actor_user_id`, `actor_name`), a human-readable `section`, `action`, `subject_label`, `summary`, `changed_fields` JSON, and `changed_field_count`. The table has indexes for actor/history reads, hospital-wide reads, and section filtering. `004_update_logs.down.sql` drops only those indexes and the table. Password values and hashes are never written to this table.
 
+`005_inventory_persistence.sql` makes inventory durable and hospital-scoped. It adds `medicines.yearly_sales` (nullable, constrained to `>= 0`), expands `stock_movements.reason` to include `remove`, inserts the `cholera` disease row, and creates the two tracked medicine rows for every existing hospital at quantity `0`. `005_inventory_persistence.down.sql` drops `yearly_sales` and restores the original reason constraint, but intentionally leaves the seeded disease and medicine rows because they may already hold real stock and movements.
+
 Each file wraps everything in a single transaction (`begin`/`commit`) and uses plain statements without `if not exists`/`if exists`, so running a file twice fails loudly instead of silently skipping.
 
 How to run:
@@ -549,9 +560,10 @@ How to run:
 5. Open and execute `002_hospital_details.sql` to add the new hospital columns.
 6. Open and execute `003_auth_join_requests.sql` to add the auth and join-request schema.
 7. Open and execute `004_update_logs.sql` to add the update-history table.
-8. To undo, run the `.down.sql` files in reverse order: `004`, then `003`, then `002`, then `001`.
+8. Open and execute `005_inventory_persistence.sql` to add yearly sales, the removal reason, and the default tracked medicine rows.
+9. To undo, run the `.down.sql` files in reverse order: `005`, then `004`, then `003`, then `002`, then `001`.
 
-The same files can also be applied from the command line, for example `psql -d Medicast -f backend/src/app/migrations/004_update_logs.sql`. The active application database already has migrations 001–004 applied.
+The same files can also be applied from the command line, for example `psql -d Medicast -f backend/src/app/migrations/005_inventory_persistence.sql`. The active application database has migrations 001–005 applied.
 
 The backend reads the connection string from the `DATABASE_URL` environment variable (or `backend/.env`; see `backend/.env.example`). It defaults to `postgresql://postgres:postgres@localhost:5432/Medicast` for local development. dbmate is not used: these files do not follow dbmate's `<version>_<name>.up.sql` naming and dbmate would add its own `schema_migrations` tracking table. pgAdmin/psql remain the intended workflow.
 
@@ -609,9 +621,9 @@ The backend reads the connection string from the `DATABASE_URL` environment vari
 
 ## 4. Frontend
 
-The frontend is a React + Vite + TypeScript application under `frontend/src/`. It renders stock data, calculation results, and demo analytics. It contains no model or rainfall logic of its own; the demand charts and India map use static demo fixtures under `src/data/demoAnalytics.ts`.
+The frontend is a React + Vite + TypeScript application under `frontend/src/`. It renders stock data, calculation results, and analytics served by the backend. It contains no model or rainfall logic of its own; the demand charts and India map call the backend analytics endpoints.
 
-**Connection mode (section 4.8):** the frontend is connected to the backend. Auth, organizations, members, admin actions, inventory (including removals), and calculations all call the FastAPI API; only the session token is kept in `localStorage`. Charts, the India map, cover estimates, and seasonality use labeled frontend-only demo data.
+**Connection mode (section 4.8):** the frontend is connected to the backend. Auth, organizations, members, admin actions, inventory (including removals and yearly sales), and calculations all call the FastAPI API; only the session token is kept in `localStorage`. Inventory is persisted per hospital in PostgreSQL, and the India map, cover estimates, and seasonality are computed by the backend from its model artifacts rather than static frontend fixtures.
 
 **Visual system:** a "clinical ledger" direction — warm paper background, deep pine ink, a single teal accent, IBM Plex Sans for interface text and IBM Plex Mono for dates, codes, and measurements. Surfaces use hairline rules and small radii instead of glassy cards. Shared primitives (`PageHeader`, `Panel`, `Field`, `Button`, `IconButton`, `Input`, `Select`, `Notice`, `StatusBadge`, `SearchInput`) live in `components/ui.tsx`; theme tokens live in `tailwind.config.ts` and `index.css`. Data is shown as counts and units rather than percentages. Organization, Profile, Settings, and Inventory are display-first, with compact icons revealing edit forms. A class-based dark palette keeps the same clinical identity rather than inverting it.
 
@@ -638,8 +650,8 @@ frontend/src/
 │   ├── StockLedger.tsx      # Stock table with share bars and admin actions
 │   ├── CoverStatus.tsx      # Cover badge with units needed/surplus
 │   ├── CoverageMeter.tsx    # Current vs target stock bar (calculator)
-│   ├── MonthlyUseChart.tsx  # Bar chart of demo medicine use
-│   ├── IndiaDengueMap.tsx   # India choropleth of demo dengue state data
+│   ├── MonthlyUseChart.tsx  # On-hand vs target stock bars
+│   ├── IndiaDengueMap.tsx   # India choropleth of backend dengue predictions
 │   └── SeasonalityChart.tsx # 12-month line chart on the calculator
 ├── context/
 │   ├── auth.ts              # Auth context, user/organization/member types
@@ -648,8 +660,7 @@ frontend/src/
 │   ├── useTheme.ts          # Theme context hook and types
 │   └── useAuth.ts           # Context hook
 ├── data/
-│   ├── districts.ts         # Static state -> districts map (sample data)
-│   └── demoAnalytics.ts     # Frontend-only demo usage, state baselines, seasonality
+│   └── districts.ts         # Static state -> districts map (sample data)
 ├── types/svg-maps-india.d.ts # Local type shim for @svg-maps/india
 ├── pages/
 │   ├── LandingPage.tsx      # Public hero page
@@ -657,9 +668,9 @@ frontend/src/
 │   ├── SignupPage.tsx       # Signup form
 │   ├── OrganizationPage.tsx # Create or join an organization
 │   ├── OrganizationInfoPage.tsx # Display-first organization record with compact edit mode
-│   ├── DashboardPage.tsx    # Stock ledger + demo demand charts (GET /api/inventory)
+│   ├── DashboardPage.tsx    # Stock ledger + cover + backend dengue map (GET /api/inventory)
 │   ├── InventoryPage.tsx    # Stock position, ledger, restock queue, and stock dialog
-│   ├── CalculatorPage.tsx   # Forecast result + demo seasonality chart
+│   ├── CalculatorPage.tsx   # Forecast result + backend seasonality chart
 │   ├── ProfilePage.tsx      # Display-first account info, edit icon, and update history
 │   ├── SettingsPage.tsx     # Password form and appearance preference
 │   └── AdminPage.tsx        # Member list, join-request dialog, search, and row actions
@@ -674,9 +685,11 @@ HTTP calls are grouped by feature under `frontend/src/api/`. Every helper calls 
 | Function | Endpoint | Use |
 |---|---|---|
 | `getInventory()` | `GET /api/inventory` | Medicine list and stock levels |
+| `getInventoryCover()` | `GET /api/inventory/cover` | 30-day cover, target, and shortfall |
 | `addMedicine()` | `POST /api/medicines` | Register a new medicine |
 | `addInventory()` | `POST /api/inventory` | Add stock for a medicine |
 | `removeInventory()` | `POST /api/inventory/remove` | Remove stock for a medicine |
+| `updateYearlySales()` | `PATCH /api/inventory` | Set a medicine's annual usage estimate |
 | `sendCalculation()` | `POST /api/calculate` | Submit a calculation with the organization's state |
 | `signup()` / `login()` | `POST /api/auth/signup` / `/login` | Create a session |
 | `getMe()` | `GET /api/auth/me` | Restore the current session |
@@ -719,7 +732,7 @@ The `CalculationResponse` type mirrors the backend's `CalculationResult`. Every 
    - a quiet provenance line for rainfall adjustment, seasonal-factor capping, and the placeholder units-per-case factor
 6. Changing any input clears the previous result so the coverage bar always uses the submitted figures.
 7. For non-dengue medicines other than Cholera, the backend returns only `{"status": "received"}`; the panel then shows a plain "Request received" message with no calculation details.
-8. A `SeasonalityChart` below the result shows a 12-month demo dengue pattern for the organization's state, falling back to the national demo average. It is static frontend data and does not change the calculation request.
+8. A `SeasonalityChart` below the result shows a 12-month dengue pattern for the selected medicine's state from `GET /api/analytics/dengue-seasonality`, falling back to the national average. It does not change the calculation request.
 
 ### 4.4 Calculation inputs
 
@@ -741,9 +754,9 @@ Routes and access rules:
 | `/login` | Public | Email and password form |
 | `/signup` | Public | Name, email, and password form |
 | `/organization` | Logged in, no organization | Choose Create Organization or Join Organization; redirects to `/dashboard` if one already exists |
-| `/dashboard` | Logged in + organization | Stock ledger + demo demand charts |
-| `/inventory` | Logged in + organization | Read-only for members; admin add/remove stock |
-| `/calculator` | Logged in + organization | Forecast result + demo seasonality chart |
+| `/dashboard` | Logged in + organization | Stock ledger + cover + backend dengue map |
+| `/inventory` | Logged in + organization | Read-only for members; admin add/remove stock and set yearly sales |
+| `/calculator` | Logged in + organization | Forecast result + backend seasonality chart |
 | `/profile` | Logged in + organization | Display-first account details, edit icon for name/email, and update history |
 | `/settings` | Logged in | Password form and System/Light/Dark appearance control; no organization required |
 | `/organization-info` | Logged in + organization | Display-first organization record; admins edit via icon, members can leave |
@@ -756,7 +769,7 @@ Guards live in `App.tsx`:
 - `RequireOrganization` redirects logged-in users without an organization to `/organization` for all organization-dependent pages. `/settings` deliberately sits outside this guard so password and appearance changes work before joining an organization.
 - `AdminOnly` redirects non-admins from `/admin` to `/dashboard`.
 
-Dashboard, Inventory, and Calculator keep their original endpoints and data logic, but their presentation has been expanded with frontend-only charts, cover estimates, and demo datasets (section 4.7). `AuthLayout` wraps all of them with the shared NavBar and page container.
+Dashboard, Inventory, and Calculator keep their original endpoints and data logic, but their presentation has been expanded with backend-provided charts and cover estimates (section 4.7). `AuthLayout` wraps all of them with the shared NavBar and page container.
 
 Client-side validation:
 
@@ -802,21 +815,21 @@ Flow details:
 8. `/settings` holds the password form and the appearance preference. Password editing uses `POST /api/auth/change-password`, validates that the new password is at least 8 characters and matches its confirmation, and records a `security` update without logging the password. Appearance offers System, Light, and Dark native radios; the choice is saved only in `localStorage` as `medicast-theme` and applied to the root element before first paint.
 9. `/organization-info` shows the organization record and member list; admins edit every organization field via `PUT /api/organizations/me`. Members see a Leave Organization button that posts to `/api/organizations/me/leave` and redirects to `/organization`; admins do not see this button.
 
-### 4.7 Demo analytics and inventory permissions
+### 4.7 Analytics and inventory permissions
 
-The visual additions are entirely frontend-side and use `frontend/src/data/demoAnalytics.ts`:
+Analytics and cover values come from the backend, not frontend fixtures:
 
-- **Dashboard** shows a month selector, a bar chart of demo medicine use, and an India choropleth of synthetic dengue state baselines with a top-five list and the organization's state outlined in amber. Map outlines come from `@svg-maps/india` and carry CC BY 4.0 attribution in the UI.
-- **Inventory** shows a `CoverStatus` badge per medicine: green for 30+ days, amber for 14–29 days, red for under 14 days. The estimate divides current displayed stock by daily use derived from the demo last-month usage. A compact **Stock position** strip totals medicines, units on hand, and units to restock; a **Restock queue** lists the extra units needed to reach a 30-day target, with a quick-fill icon for admins. The stock dialog accepts an existing medicine from a datalist or a new medicine name, previews before/after units and cover, and prefills suggested amounts. These are planning aids, not orders or dispensing logs.
-- **Calculator** shows a 12-month demo seasonality line for the organization's state, or the national demo average when no state is set. The selected month is marked with an amber reference line.
-- Charts use `recharts`. No new backend endpoint, migration, or data artifact was introduced for these visuals.
+- **Dashboard** shows a month selector, an on-hand vs target stock chart from `GET /api/inventory/cover`, and an India choropleth from `GET /api/analytics/dengue-states` with a top-five list and the organization's state outlined in amber. Map outlines come from `@svg-maps/india` and carry CC BY 4.0 attribution in the UI.
+- **Inventory** shows a `CoverStatus` badge per medicine: green for 30+ days, amber for 14–29 days, red for under 14 days. The estimate divides current stock by daily use derived from the medicine's `yearly_sales` and the dengue/cholera model. A compact **Stock position** strip totals medicines, units on hand, and units to restock; a **Restock queue** lists the extra units needed to reach a 30-day target, with a quick-fill icon for admins. The stock dialog accepts an existing medicine from a datalist or a new medicine name, previews before/after units and cover, and prefills suggested amounts. These are planning aids, not orders or dispensing logs.
+- **Calculator** shows a 12-month seasonality line from `GET /api/analytics/dengue-seasonality` for the selected medicine's state, or the national average when no state is set. The selected month is marked with an amber reference line.
+- Charts use `recharts`.
 
-Inventory mutation is role-gated:
+Inventory mutation is role-gated in both the UI and the backend:
 
-- **Admins** see **Add stock** and **Remove stock** buttons plus compact add/remove icons in every ledger row. The stock dialog is anchored near the top of the page over a blurred backdrop, supports both modes in one place, and can create a new medicine through `POST /api/inventory`. Removals call `POST /api/inventory/remove`, which validates the medicine and available quantity. Both update the backend's in-memory store.
-- **Members** see a read-only ledger with no mutation controls and a notice directing them to an admin.
+- **Admins** see **Add stock**, **Remove stock**, and **Set yearly sales** actions. The stock dialog is anchored near the top of the page over a blurred backdrop, supports all modes in one place, and can create a new medicine through `POST /api/inventory`. Removals call `POST /api/inventory/remove`, which validates the medicine and available quantity. Yearly-sales edits call `PATCH /api/inventory`. All writes go to PostgreSQL, and stock changes append a `stock_movements` audit row.
+- **Members** see a read-only ledger with no mutation controls and a notice directing them to an admin. The backend returns `403` if a member calls a mutation route directly.
 
-### 4.8 Connected mode and demo visuals
+### 4.8 Connected mode
 
 The frontend has no standalone/demo mode. `frontend/src/config.ts` only defines
 the API base URL (`VITE_API_BASE_URL`, default `http://localhost:8000`). All
@@ -829,14 +842,14 @@ Two values are persisted in `localStorage`: the opaque session token
 (`medicast.token`) and the local theme preference (`medicast-theme`). Auth state,
 membership, inventory, update history, and join requests are always read from
 the server. Theme is the only preference kept purely in the browser; it is never
-sent to the API or written to the update log. Inventory lives in the backend's
-in-memory store, so it resets when the backend restarts.
+sent to the API or written to the update log. Inventory lives in the PostgreSQL
+`medicines` table, scoped to the signed-in user's hospital, and survives backend
+restarts.
 
-The remaining demo data is visual only and lives under `frontend/src/data/`:
+The only remaining sample data under `frontend/src/data/` is:
 
 | Data | Where to edit | Notes |
 | --- | --- | --- |
-| Charts, state baselines, seasonality | `src/data/demoAnalytics.ts` | Static sample data for the Dashboard charts, cover estimates, and Calculator seasonality line. |
 | States → districts sample list | `src/data/districts.ts` | Static form options sent to the backend as text. |
 
 ### 4.9 Search and filtering
@@ -951,4 +964,4 @@ In short:
 - The backend performs lightweight lookups and arithmetic, with no data science libraries or runtime access to the raw data.
 - The rainfall lookup fills `rain_prev_departure` automatically when a state is provided and the request does not supply it.
 - The frontend is a thin client: it reads inventory, posts calculation requests, and renders the returned metrics, with no model or rainfall logic of its own.
-- `backend/src/app/migrations/` contains hand-run SQL migrations that prepare the PostgreSQL `Medicast` database (pgAdmin); the backend connects to it for auth, organization, join-request, and update-history data, while inventory still lives in the in-memory store.
+- `backend/src/app/migrations/` contains hand-run SQL migrations that prepare the PostgreSQL `Medicast` database (pgAdmin); the backend connects to it for auth, organization, join-request, update-history, and inventory data.

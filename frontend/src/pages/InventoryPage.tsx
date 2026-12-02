@@ -5,6 +5,7 @@ import {
   getInventory,
   getInventoryCover,
   removeInventory,
+  updateYearlySales,
 } from '../api/inventory'
 import type { InventoryCoverItem, InventoryItem } from '../api/inventory'
 import CoverStatus from '../components/CoverStatus'
@@ -19,6 +20,7 @@ import {
   Notice,
   PageHeader,
   Panel,
+  PencilIcon,
   PlusIcon,
   SearchInput,
   StatusBadge,
@@ -29,6 +31,8 @@ import { formatNumber } from '../lib/format'
 import { filterBySearch } from '../lib/search'
 
 const POSITIVE_WHOLE_NUMBER = /^\d+$/
+
+type InventoryDialogMode = StockAction | 'sales'
 
 function CloseIcon() {
   return (
@@ -80,7 +84,7 @@ function InventoryPage() {
   const [medicinesError, setMedicinesError] = useState('')
   const [medicineQuery, setMedicineQuery] = useState('')
 
-  const [mode, setMode] = useState<StockAction>('add')
+  const [mode, setMode] = useState<InventoryDialogMode>('add')
   const [quantity, setQuantity] = useState('')
   const [yearlySales, setYearlySales] = useState('')
   const [error, setError] = useState('')
@@ -89,6 +93,7 @@ function InventoryPage() {
   const [isModalOpen, setIsModalOpen] = useState(false)
 
   const isAdding = mode === 'add'
+  const isSettingSales = mode === 'sales'
 
   async function loadMedicines() {
     setIsLoadingMedicines(true)
@@ -145,34 +150,47 @@ function InventoryPage() {
       return
     }
 
-    if (!POSITIVE_WHOLE_NUMBER.test(value) || amount <= 0) {
-      setError(
-        isAdding
-          ? 'Quantity must be a positive whole number.'
-          : 'Enter a positive whole number of units to remove.',
-      )
-      return
-    }
+    if (isSettingSales) {
+      if (!selected) {
+        setError('Choose a tracked medicine to update.')
+        return
+      }
+      if (!POSITIVE_WHOLE_NUMBER.test(yearlySalesValue) || Number(yearlySalesValue) <= 0) {
+        setError('Average sold per year must be a positive whole number.')
+        return
+      }
+    } else {
+      if (!POSITIVE_WHOLE_NUMBER.test(value) || amount <= 0) {
+        setError(
+          isAdding
+            ? 'Quantity must be a positive whole number.'
+            : 'Enter a positive whole number of units to remove.',
+        )
+        return
+      }
 
-    if (isNewMedicine && yearlySalesValue && !POSITIVE_WHOLE_NUMBER.test(yearlySalesValue)) {
-      setError('Average sold per year must be a whole number, 0 or greater.')
-      return
-    }
+      if (isNewMedicine && yearlySalesValue && !POSITIVE_WHOLE_NUMBER.test(yearlySalesValue)) {
+        setError('Average sold per year must be a whole number, 0 or greater.')
+        return
+      }
 
-    if (!isAdding && (!selectedItem || amount > selectedItem.quantity)) {
-      setError(
-        selectedItem
-          ? `Only ${formatNumber(selectedItem.quantity)} units are available to remove.`
-          : 'Choose a tracked medicine to remove stock.',
-      )
-      return
+      if (!isAdding && (!selectedItem || amount > selectedItem.quantity)) {
+        setError(
+          selectedItem
+            ? `Only ${formatNumber(selectedItem.quantity)} units are available to remove.`
+            : 'Choose a tracked medicine to remove stock.',
+        )
+        return
+      }
     }
 
     setError('')
     setIsSubmitting(true)
 
     try {
-      if (isAdding) {
+      if (isSettingSales) {
+        await updateYearlySales({ medicine: name, yearly_sales: Number(yearlySalesValue) })
+      } else if (isAdding) {
         await addInventory({
           medicine: name,
           quantity: amount,
@@ -184,9 +202,11 @@ function InventoryPage() {
 
       await loadMedicines()
       setConfirmation(
-        `${isAdding ? 'Added' : 'Removed'} ${formatNumber(amount)} units ${
-          isAdding ? 'to' : 'from'
-        } ${name}.`,
+        isSettingSales
+          ? `Updated yearly sales for ${name} to ${formatNumber(Number(yearlySalesValue))}.`
+          : `${isAdding ? 'Added' : 'Removed'} ${formatNumber(amount)} units ${
+              isAdding ? 'to' : 'from'
+            } ${name}.`,
       )
       setQuantity('')
       setYearlySales('')
@@ -195,21 +215,33 @@ function InventoryPage() {
       setError(
         submitError instanceof Error
           ? submitError.message
-          : isAdding
-            ? 'Could not add stock. Please try again.'
-            : 'Could not remove stock. Please try again.',
+          : isSettingSales
+            ? 'Could not update yearly sales. Please try again.'
+            : isAdding
+              ? 'Could not add stock. Please try again.'
+              : 'Could not remove stock. Please try again.',
       )
     } finally {
       setIsSubmitting(false)
     }
   }
 
-  function openModal(medicineName?: string, action: StockAction = 'add', initialQuantity = '') {
+  function openModal(
+    medicineName?: string,
+    action: InventoryDialogMode = 'add',
+    initialQuantity = '',
+  ) {
     if (!isAdmin) return
-    setMedicine(medicineName ?? medicines[0]?.medicine ?? '')
+    const nextMedicine = medicineName ?? medicines[0]?.medicine ?? ''
+    const selected = medicines.find((item) => item.medicine === nextMedicine)
+    setMedicine(nextMedicine)
     setMode(action)
     setQuantity(initialQuantity)
-    setYearlySales('')
+    setYearlySales(
+      action === 'sales' && selected?.yearly_sales != null
+        ? String(selected.yearly_sales)
+        : '',
+    )
     setError('')
     setConfirmation('')
     setIsModalOpen(true)
@@ -220,10 +252,15 @@ function InventoryPage() {
     setError('')
   }
 
-  function switchMode(nextMode: StockAction) {
+  function switchMode(nextMode: InventoryDialogMode) {
+    const selected = medicines.find((item) => item.medicine === medicine.trim())
     setMode(nextMode)
     setQuantity('')
-    setYearlySales('')
+    setYearlySales(
+      nextMode === 'sales' && selected?.yearly_sales != null
+        ? String(selected.yearly_sales)
+        : '',
+    )
     setError('')
   }
 
@@ -295,6 +332,9 @@ function InventoryPage() {
               </Button>
               <Button variant="secondary" onClick={() => openModal(undefined, 'remove')}>
                 <MinusIcon /> Remove stock
+              </Button>
+              <Button variant="secondary" onClick={() => openModal(undefined, 'sales')}>
+                <PencilIcon /> Set yearly sales
               </Button>
             </div>
           ) : (
@@ -436,11 +476,15 @@ function InventoryPage() {
             className="fixed left-1/2 top-16 z-50 max-h-[calc(100vh-5rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 overflow-y-auto sm:top-20 sm:max-h-[calc(100vh-6rem)]"
           >
             <Panel
-              title={isAdding ? 'Add stock' : 'Remove stock'}
+              title={
+                isSettingSales ? 'Set yearly sales' : isAdding ? 'Add stock' : 'Remove stock'
+              }
               description={
-                isAdding
-                  ? 'Record units received into this ledger.'
-                  : 'Record units issued or used from this ledger.'
+                isSettingSales
+                  ? 'Update the average units sold per year for an existing medicine.'
+                  : isAdding
+                    ? 'Record units received into this ledger.'
+                    : 'Record units issued or used from this ledger.'
               }
               actions={
                 <IconButton label="Close stock form" onClick={closeModal}>
@@ -460,27 +504,48 @@ function InventoryPage() {
                   </Button>
                   <Button
                     type="button"
-                    variant={isAdding ? 'secondary' : 'primary'}
+                    variant={mode === 'remove' ? 'primary' : 'secondary'}
                     onClick={() => switchMode('remove')}
                     className="flex-1"
                   >
                     Remove stock
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={isSettingSales ? 'primary' : 'secondary'}
+                    onClick={() => switchMode('sales')}
+                    className="flex-1"
+                  >
+                    Yearly sales
                   </Button>
                 </div>
 
                 <Field
                   label="Medicine"
                   htmlFor="stock-medicine"
-                  hint="Choose a tracked medicine or type a new one."
+                  hint={
+                    isSettingSales
+                      ? 'Choose a tracked medicine.'
+                      : 'Choose a tracked medicine or type a new one.'
+                  }
                 >
                   <Input
                     id="stock-medicine"
                     list="stock-medicine-options"
                     value={medicine}
                     onChange={(event) => {
-                      setMedicine(event.target.value)
+                      const nextMedicine = event.target.value
+                      setMedicine(nextMedicine)
                       setError('')
                       setQuantity('')
+                      if (isSettingSales) {
+                        const selected = medicines.find(
+                          (item) => item.medicine === nextMedicine,
+                        )
+                        setYearlySales(
+                          selected?.yearly_sales != null ? String(selected.yearly_sales) : '',
+                        )
+                      }
                     }}
                     disabled={isLoadingMedicines}
                     autoFocus
@@ -492,16 +557,20 @@ function InventoryPage() {
                   </datalist>
                 </Field>
 
-                {isNewMedicine && (
+                {(isNewMedicine || isSettingSales) && (
                   <Field
                     label="Average sold per year"
                     htmlFor="stock-yearly-sales"
-                    hint="Optional. Used to estimate cover and restock needs."
+                    hint={
+                      isSettingSales
+                        ? 'Positive whole number used to estimate cover.'
+                        : 'Optional. Used to estimate cover and restock needs.'
+                    }
                   >
                     <Input
                       id="stock-yearly-sales"
                       type="number"
-                      min="0"
+                      min={isSettingSales ? '1' : '0'}
                       step="1"
                       inputMode="numeric"
                       placeholder="e.g. 1200"
@@ -515,17 +584,20 @@ function InventoryPage() {
                   </Field>
                 )}
 
-                <Field
-                  label={isAdding ? 'Units received' : 'Units to remove'}
-                  htmlFor="stock-quantity"
-                  hint={
-                    isAdding
-                      ? 'Enter the number of units added to stock.'
-                      : `Up to ${formatNumber(selectedItem?.quantity ?? 0)} units available.`
-                  }
-                  error={error}
-                  errorId="stock-quantity-error"
-                >
+                {isSettingSales && error && <Notice type="error">{error}</Notice>}
+
+                {!isSettingSales && (
+                  <Field
+                    label={isAdding ? 'Units received' : 'Units to remove'}
+                    htmlFor="stock-quantity"
+                    hint={
+                      isAdding
+                        ? 'Enter the number of units added to stock.'
+                        : `Up to ${formatNumber(selectedItem?.quantity ?? 0)} units available.`
+                    }
+                    error={error}
+                    errorId="stock-quantity-error"
+                  >
                   <Input
                     id="stock-quantity"
                     type="number"
@@ -544,7 +616,8 @@ function InventoryPage() {
                     aria-describedby={describedBy}
                     className="tabular-data"
                   />
-                </Field>
+                  </Field>
+                )}
 
                 {isAdding && currentCover && (currentCover.neededUnits ?? 0) > 0 && (
                   <button
@@ -582,7 +655,7 @@ function InventoryPage() {
 
                 {selectedItem && currentCover && (
                   <div id="stock-cover" className="rounded-md border border-line bg-surface p-4">
-                    <p className="record-label">Cover outlook · demo usage</p>
+                    <p className="record-label">Cover outlook · model estimate</p>
                     <div className="mt-3 grid gap-4 sm:grid-cols-2 sm:divide-x sm:divide-line">
                       <div>
                         <p className="text-xs text-muted">Now</p>
@@ -611,12 +684,16 @@ function InventoryPage() {
 
                 <Button type="submit" className="w-full" disabled={isSubmitting || formDisabled}>
                   {isSubmitting
-                    ? isAdding
-                      ? 'Adding…'
-                      : 'Removing…'
-                    : isAdding
-                      ? 'Add to stock'
-                      : 'Remove from stock'}
+                    ? isSettingSales
+                      ? 'Saving…'
+                      : isAdding
+                        ? 'Adding…'
+                        : 'Removing…'
+                    : isSettingSales
+                      ? 'Save yearly sales'
+                      : isAdding
+                        ? 'Add to stock'
+                        : 'Remove from stock'}
                 </Button>
               </form>
             </Panel>

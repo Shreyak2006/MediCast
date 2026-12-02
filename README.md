@@ -34,6 +34,8 @@ cp .env.example .env
 psql -d Medicast -f src/app/migrations/001_init.sql
 psql -d Medicast -f src/app/migrations/002_hospital_details.sql
 psql -d Medicast -f src/app/migrations/003_auth_join_requests.sql
+psql -d Medicast -f src/app/migrations/004_update_logs.sql
+psql -d Medicast -f src/app/migrations/005_inventory_persistence.sql
 
 # Run the development server
 uv run fastapi dev
@@ -72,7 +74,7 @@ cp .env.example .env.local
 
 Do not add quotes around the value. Do not commit `.env.local`.
 
-The migrations in `backend/src/app/migrations/001_init.sql`, `002_hospital_details.sql`, and `003_auth_join_requests.sql` have already been applied to the `production` branch. If you create a fresh Neon branch, apply them with `DATABASE_URL_UNPOOLED`, not the pooled URL.
+The migrations in `backend/src/app/migrations/001_init.sql` through `003_auth_join_requests.sql` have already been applied to the `production` branch. Verify that `004_update_logs.sql` is applied there, then apply `005_inventory_persistence.sql` before deploying the database-backed inventory. If you create a fresh Neon branch, apply every migration with `DATABASE_URL_UNPOOLED`, not the pooled URL.
 
 From the repository root, build the frontend with:
 
@@ -94,7 +96,7 @@ npm run dev
 
 The frontend dev server will typically start at `http://localhost:5173` (Vite's default).
 
-The frontend is **connected to the backend**: auth, organizations, admin actions, inventory, and calculations all call the FastAPI endpoints. Start the backend first, then copy `frontend/.env.example` to `frontend/.env` if the API is not at the default `http://localhost:8000`. Charts, the India map, and cover estimates remain labeled frontend-only demo visuals. See [`frontend/README.md`](frontend/README.md) for details.
+The frontend is **connected to the backend**: auth, organizations, admin actions, inventory, and calculations all call the FastAPI endpoints. Start the backend first, then copy `frontend/.env.example` to `frontend/.env` if the API is not at the default `http://localhost:8000`. Inventory is persisted per hospital in PostgreSQL; the India map and seasonality charts are served by the backend's model artifacts. See [`frontend/README.md`](frontend/README.md) for details.
 
 ## Project Structure
 
@@ -114,7 +116,7 @@ MediCast/
 - Backend uses FastAPI with standard extras (`fastapi[standard]`). `uv sync` will install all dependencies from `pyproject.toml`/`uv.lock`.
 - Frontend uses Vite 8, React 19, TypeScript, Tailwind CSS v4 with `@tailwindcss/vite`.
 - The backend is configured with build system `uv_build` and module name `app`.
-- Authentication, organizations, and join requests are stored in PostgreSQL (see `backend/.env.example` for `DATABASE_URL`); inventory and calculation still use the in-memory store and JSON model artifacts.
+- Authentication, organizations, join requests, update history, and inventory are stored in PostgreSQL (see `backend/.env.example` for `DATABASE_URL`); calculations still use the JSON model artifacts copied from `dataProcessing/`.
 - `frontend/.env.example` contains `VITE_API_BASE_URL=http://localhost:8000`; override it in `frontend/.env` if the backend runs elsewhere. All frontend API calls go through `src/api/http.ts`, which attaches the bearer token and surfaces backend error messages. The Calculator sends the organization's state so the backend can use state-month baselines and automatic rainfall lookup.
-- See `project_context/README.md` for architecture and backend/frontend behavior. For the Calculator data flow, see `project_context/calculator_README.md`. For an agent or teammate setting up a fresh checkout, follow `project_context/agent_setup_README.md`.
+- See `project_context/README.md` for architecture and backend/frontend behavior. For the Calculator data flow, see `project_context/calculator_README.md`. For what the Dashboard, Calculator, and Inventory pages display and where each value comes from, see `project_context/pages_README.md`. For an agent or teammate setting up a fresh checkout, follow `project_context/agent_setup_README.md`.
 

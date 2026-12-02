@@ -18,6 +18,11 @@ class InventoryUpdate(BaseModel):
     yearly_sales: int | None = Field(default=None, ge=0)
 
 
+class InventoryYearlySalesUpdate(BaseModel):
+    medicine: str
+    yearly_sales: int = Field(gt=0)
+
+
 class MedicineCreate(BaseModel):
     medicine: str
     yearly_sales: int | None = Field(default=None, ge=0)

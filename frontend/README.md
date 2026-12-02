@@ -37,11 +37,11 @@ Every call goes through `src/api/http.ts`, which attaches the opaque bearer toke
 
 The Calculator sends the organization's state with each request, so dengue calculations use the state-month baseline and the backend's automatic rainfall lookup.
 
-## Frontend-only visuals
+## Backend-provided data
 
-The Dashboard demand charts and India dengue map, the Inventory cover badges, and the Calculator seasonality chart use synthetic data from `src/data/demoAnalytics.ts`. They are labeled as demo data in the UI and never sent to the backend. Cover estimates are planning aids based on current stock plus demo usage, not orders.
+The India dengue map, cover badges, and Calculator seasonality chart are computed by the backend from its model artifacts and served through the analytics and inventory endpoints. The frontend contains no model logic of its own.
 
-Inventory is stored in the backend's in-memory store and resets when the backend restarts. Adding and removing stock both call the API; there is no browser-local stock state.
+Inventory is stored per hospital in PostgreSQL and survives backend restarts. Adding and removing stock both call the API; there is no browser-local stock state. Stock changes and yearly-sales edits require an admin role, which the backend enforces.
 
 For Calculator page data flow and backend contract, see [`project_context/calculator_README.md`](../project_context/calculator_README.md).
 

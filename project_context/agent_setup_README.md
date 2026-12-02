@@ -131,7 +131,7 @@ Only check `DATABASE_URL_UNPOOLED` if Option B was used:
 grep -q '^DATABASE_URL_UNPOOLED=' .env.local && echo "DATABASE_URL_UNPOOLED present"
 ```
 
-Do not run migrations. The `production` branch already has migrations `001_init.sql`, `002_hospital_details.sql`, and `003_auth_join_requests.sql` applied. If the user provided a connection string for a different database, ask before running any migrations there.
+Do not run migrations routinely. The `production` branch has migrations `001_init.sql`, `002_hospital_details.sql`, and `003_auth_join_requests.sql` applied. `004_update_logs.sql` and `005_inventory_persistence.sql` exist in the repo; verify they are applied to the branch you connect to, because inventory persistence and update history depend on them. If the user provided a connection string for a different database, ask before running any migrations there.
 
 ## 4. Install and start the backend
 

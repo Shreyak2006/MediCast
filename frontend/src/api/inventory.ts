@@ -80,6 +80,16 @@ export function removeInventory(input: InventoryItem): Promise<InventoryItem> {
   })
 }
 
+export function updateYearlySales(input: {
+  medicine: string
+  yearly_sales: number
+}): Promise<InventoryItem> {
+  return apiRequest<InventoryItem>('/api/inventory', {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  })
+}
+
 export function addMedicine(medicine: string, yearly_sales?: number): Promise<InventoryItem> {
   return apiRequest<InventoryItem>('/api/medicines', {
     method: 'POST',

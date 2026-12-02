@@ -246,7 +246,7 @@ shortfall = max(0, target_stock - current_stock)
 
 - Requires authenticated user (`Depends(get_current_user)`).
 - Reads org state from `hospitals` table.
-- For each in-memory inventory medicine, calls `services.index.calculate(... days=30, state=org_state, month=today.month, rain_prev_departure=...)`.
+- For each medicine in the hospital's PostgreSQL inventory (`inventory_repo.list_inventory`), calls `services.index.calculate(... days=30, state=org_state, month=today.month, rain_prev_departure=...)`.
 - Dengue with missing `yearly_sales` returns `unknown` with reason `Add yearly sales to estimate`.
 - Cholera daily use is derived as `forecast_cases_or_predicted_cases * UNITS_PER_CASE / 30`.
 
