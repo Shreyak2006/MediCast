@@ -76,6 +76,21 @@ def _item(connection: Connection, row: dict) -> dict:
     }
 
 
+def _item_with_yearly_sales(connection: Connection, row: dict) -> dict:
+    return {
+        "medicine": row["name"],
+        "unit": row["unit"] or "units",
+        "quantity": int(row["quantity"] or 0),
+        "is_active": bool(row["is_active"]),
+        "rates": _rates(connection, int(row["id"])),
+        "yearly_sales": (
+            int(row["yearly_sales"])
+            if row["yearly_sales"] is not None
+            else None
+        ),
+    }
+
+
 def _select_medicine(
     connection: Connection,
     hospital_id: int,
@@ -99,7 +114,7 @@ def _select_medicine(
 def list_inventory(connection: Connection, hospital_id: int) -> list[dict]:
     rows = connection.execute(
         """
-        select id, name, unit, quantity, is_active
+        select id, name, unit, quantity, is_active, yearly_sales
         from medicines
         where hospital_id = %s
         order by
@@ -109,7 +124,7 @@ def list_inventory(connection: Connection, hospital_id: int) -> list[dict]:
         """,
         (hospital_id,),
     ).fetchall()
-    return [_item(connection, row) for row in rows]
+    return [_item_with_yearly_sales(connection, row) for row in rows]
 
 
 def get_inventory_item(
@@ -257,6 +272,34 @@ def set_demand_rate(
         ),
     )
     return _item(connection, row)
+
+
+def set_yearly_sales(
+    connection: Connection,
+    hospital_id: int,
+    medicine: str,
+    yearly_sales: int | None,
+) -> dict:
+    """Set or clear yearly_sales for a medicine at this hospital.
+
+    Only callable by an admin. The medicine is looked up by normalized name
+    within the caller's hospital. Sets yearly_sales to the given integer
+    (>= 0) or clears it to NULL.
+    """
+    name = medicine.strip()
+    row = _select_medicine(connection, hospital_id, name)
+    if row is None:
+        raise inventory_repo.MedicineNotFound(name)
+
+    connection.execute(
+        """
+        update medicines
+        set yearly_sales = %s
+        where id = %s
+        """,
+        (yearly_sales, row["id"]),
+    )
+    return inventory_repo._item_with_yearly_sales(connection, row)
 
 
 def ensure_default_inventory(connection: Connection, hospital_id: int) -> None:

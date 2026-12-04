@@ -14,7 +14,10 @@ router = APIRouter(prefix="/api", tags=["supply-plan"])
 @router.get("/supply-plan", response_model=SupplyPlanResponse)
 def read_supply_plan(
     days: int = Query(default=30, ge=15, le=365),
-    month: str | None = Query(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$"),
+    month: str | None = Query(
+        default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$"
+    ),
+    start_date: str | None = Query(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$"),
     user: dict = Depends(get_current_user),
 ):
     hospital_id = user.get("hospital_id")
@@ -28,17 +31,19 @@ def read_supply_plan(
         ).fetchone()
         inventory = inventory_repo.list_inventory(connection, int(hospital_id))
 
-    if month is None:
-        selected_year = date.today().year
-        selected_month = date.today().month
+    if start_date is not None:
+        start_date = date.fromisoformat(start_date)
+    elif month is not None:
+        # Deprecated: interpret month as YYYY-MM and use first day of that month as start
+        year = int(month[:4])
+        m = int(month[5:])
+        start_date = date(year, m, 1)
     else:
-        selected_year = int(month[:4])
-        selected_month = int(month[5:])
+        start_date = date.today()
 
     return build_supply_plan(
         inventory=inventory,
         state=hospital["state"] if hospital else None,
-        year=selected_year,
-        month=selected_month,
+        start_date=start_date,
         days=days,
     )

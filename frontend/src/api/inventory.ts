@@ -51,6 +51,9 @@ export type SupplyPlanMedicine = {
   diseases: string[]
   has_unrated: boolean
   has_no_forecast: boolean
+  baseline: number | null
+  outbreak: number | null
+  has_no_baseline: boolean
 }
 
 export type SupplyPlan = {
@@ -67,11 +70,11 @@ export function getInventory(): Promise<InventoryItem[]> {
 }
 
 export function getSupplyPlan(input: {
-  month: string
+  start_date: string
   days: number
 }): Promise<SupplyPlan> {
   const params = new URLSearchParams({
-    month: input.month,
+    start_date: input.start_date,
     days: String(input.days),
   })
   return apiRequest<SupplyPlan>(`/api/supply-plan?${params.toString()}`)
@@ -104,6 +107,7 @@ export function updateDemandRate(input: {
   per_case: number | null
   applies_to: AppliesTo
   applies_to_share: number
+  yearly_sales: number | null
 }): Promise<InventoryItem> {
   return apiRequest<InventoryItem>('/api/inventory/rates', {
     method: 'PUT',

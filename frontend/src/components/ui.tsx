@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
@@ -32,17 +33,20 @@ export function PageHeader({ title, description, kicker, actions }: PageHeaderPr
 
 type PanelProps = {
   title: string
+  titleId?: string
   description?: string
   actions?: ReactNode
   children: ReactNode
 }
 
-export function Panel({ title, description, actions, children }: PanelProps) {
+export function Panel({ title, titleId, description, actions, children }: PanelProps) {
   return (
     <section className="rounded-md border border-line bg-surface shadow-panel">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
         <div>
-          <h2 className="text-base font-semibold text-ink">{title}</h2>
+          <h2 id={titleId} className="text-base font-semibold text-ink">
+            {title}
+          </h2>
           {description && <p className="mt-1 text-xs text-muted">{description}</p>}
         </div>
         {actions}
@@ -102,6 +106,53 @@ export function Notice({ type, children }: { type: 'error' | 'success'; children
     >
       {children}
     </p>
+  )
+}
+
+export function Toast({ message, onDismiss }: { message: string; onDismiss: () => void }) {
+  const onDismissRef = useRef(onDismiss)
+
+  useEffect(() => {
+    onDismissRef.current = onDismiss
+  }, [onDismiss])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => onDismissRef.current(), 6000)
+    return () => window.clearTimeout(timer)
+  }, [message])
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed inset-x-4 bottom-4 z-50 sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-96"
+    >
+      <div className="flex items-start gap-3 rounded-lg border border-success-line bg-success-bg px-4 py-3 shadow-panel">
+        <span
+          className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-success-ink/10 text-success-ink"
+          aria-hidden="true"
+        >
+          <svg
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            className="h-3.5 w-3.5"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" d="m4 10.5 4 4 8-9" />
+          </svg>
+        </span>
+        <p className="min-w-0 flex-1 text-sm leading-5 text-success-ink">{message}</p>
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss notification"
+          className="-mr-1 -mt-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-success-ink/80 transition-colors hover:bg-success-ink/10 hover:text-success-ink focus:ring-2 focus:ring-success-ink/30 focus:outline-none motion-reduce:transition-none"
+        >
+          <CloseIcon className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </div>
   )
 }
 
@@ -218,6 +269,21 @@ export function RefreshIcon({ className = 'h-4 w-4' }: { className?: string }) {
         d="M16.3 8A6.5 6.5 0 0 0 5 5.8L3.5 7.3M3.7 12A6.5 6.5 0 0 0 15 14.2l1.5-1.5"
       />
       <path strokeLinecap="round" strokeLinejoin="round" d="M3.5 4v3.3h3.3M16.5 16v-3.3h-3.3" />
+    </svg>
+  )
+}
+
+export function MenuIcon({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      className={className}
+      aria-hidden="true"
+    >
+      <path strokeLinecap="round" d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" />
     </svg>
   )
 }

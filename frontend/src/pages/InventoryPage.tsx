@@ -9,10 +9,12 @@ import {
 } from '../api/inventory'
 import type { AppliesTo, InventoryItem, SupplyPlan } from '../api/inventory'
 import CoverStatus from '../components/CoverStatus'
+import Modal from '../components/Modal'
 import StockLedger from '../components/StockLedger'
 import type { StockAction } from '../components/StockLedger'
 import {
   Button,
+  CloseIcon,
   Field,
   IconButton,
   Input,
@@ -25,6 +27,7 @@ import {
   SearchInput,
   Select,
   StatusBadge,
+  Toast,
 } from '../components/ui'
 import { useAuth } from '../context/useAuth'
 import {
@@ -51,21 +54,6 @@ function currentMonthKey() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
 }
 
-function CloseIcon() {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      className="h-4 w-4"
-      aria-hidden="true"
-    >
-      <path strokeLinecap="round" d="m5 5 10 10M15 5 5 15" />
-    </svg>
-  )
-}
-
 function Metric({
   label,
   value,
@@ -90,6 +78,26 @@ function Metric({
   )
 }
 
+function LedgerSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div className="space-y-3" aria-busy="true" aria-live="polite">
+      <span className="sr-only">Loading inventory…</span>
+      {Array.from({ length: rows }).map((_, index) => (
+        <div
+          key={index}
+          className="flex items-center justify-between gap-4 rounded-md border border-line bg-surface px-4 py-3"
+        >
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="h-4 w-40 max-w-full animate-pulse rounded bg-line/60 motion-reduce:animate-none" />
+            <div className="h-3 w-24 animate-pulse rounded bg-line/40 motion-reduce:animate-none" />
+          </div>
+          <div className="h-5 w-16 shrink-0 animate-pulse rounded bg-line/60 motion-reduce:animate-none" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function InventoryPage() {
   const { role } = useAuth()
   const isAdmin = role === 'admin'
@@ -108,20 +116,23 @@ function InventoryPage() {
   const [perCase, setPerCase] = useState('')
   const [appliesTo, setAppliesTo] = useState<AppliesTo>('all')
   const [sharePercent, setSharePercent] = useState('100')
+  const [yearlySales, setYearlySales] = useState('')
   const [error, setError] = useState('')
   const [confirmation, setConfirmation] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const [isRefreshing, setIsRefreshing] = useState(false)
 
   const isAdding = mode === 'add'
   const isSettingRate = mode === 'rate'
 
-  async function loadData() {
-    setIsLoadingMedicines(true)
+  async function loadData({ quiet = false } = {}) {
+    if (quiet) setIsRefreshing(true)
+    else setIsLoadingMedicines(true)
     try {
       const [items, nextPlan] = await Promise.all([
         getInventory(),
-        getSupplyPlan({ month: currentMonthKey(), days: TARGET_DAYS }),
+        getSupplyPlan({ start_date: `${currentMonthKey()}-01`, days: TARGET_DAYS }),
       ])
       setMedicines(items)
       setPlan(nextPlan)
@@ -135,33 +146,14 @@ function InventoryPage() {
     } catch {
       setMedicinesError('Could not load inventory. Please try again later.')
     } finally {
-      setIsLoadingMedicines(false)
+      if (quiet) setIsRefreshing(false)
+      else setIsLoadingMedicines(false)
     }
   }
 
   useEffect(() => {
     void loadData()
   }, [])
-
-  useEffect(() => {
-    if (!isModalOpen) return
-
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setIsModalOpen(false)
-      }
-    }
-
-    document.addEventListener('keydown', handleKeyDown)
-
-    return () => {
-      document.body.style.overflow = previousOverflow
-      document.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [isModalOpen])
 
   function populateRateFields(item: InventoryItem | undefined, disease: string) {
     const existing = item?.rates.find((rate) => rate.disease === disease)
@@ -222,8 +214,9 @@ function InventoryPage() {
           per_case: parsedPerCase,
           applies_to: appliesTo,
           applies_to_share: share / 100,
+          yearly_sales: yearlySales === '' ? null : Number(yearlySales),
         })
-        await loadData()
+        await loadData({ quiet: true })
         setConfirmation(
           `Saved the ${diseaseLabel(rateDisease)} rate for ${name}.`,
         )
@@ -275,7 +268,7 @@ function InventoryPage() {
         await removeInventory({ medicine: name, quantity: amount })
       }
 
-      await loadData()
+      await loadData({ quiet: true })
       setConfirmation(
         `${isAdding ? 'Added' : 'Removed'} ${formatNumber(amount)} ${
           selected?.unit ?? unit.trim() ?? 'units'
@@ -433,7 +426,9 @@ function InventoryPage() {
         }
       />
 
-      {confirmation && <Notice type="success">{confirmation}</Notice>}
+      {confirmation && (
+        <Toast message={confirmation} onDismiss={() => setConfirmation('')} />
+      )}
 
       {!isAdmin && (
         <p className="rounded-md border border-line bg-surface px-4 py-3 text-sm text-muted">
@@ -483,17 +478,24 @@ function InventoryPage() {
           title="Stock items"
           description={`On-hand items, units, and the diseases they serve. Showing ${formatNumber(visibleMedicines.length)} of ${formatNumber(medicines.length)}.`}
           actions={
-            <SearchInput
-              id="inventory-search"
-              label="Search medicines"
-              placeholder="Search medicines…"
-              value={medicineQuery}
-              onChange={setMedicineQuery}
-            />
+            <div className="flex w-full items-center gap-2 sm:w-auto">
+              <SearchInput
+                id="inventory-search"
+                label="Search medicines"
+                placeholder="Search medicines…"
+                value={medicineQuery}
+                onChange={setMedicineQuery}
+              />
+              {isRefreshing && (
+                <span className="shrink-0 text-xs text-muted" aria-live="polite">
+                  Refreshing…
+                </span>
+              )}
+            </div>
           }
         >
           {isLoadingMedicines ? (
-            <p className="text-sm text-muted">Loading stock items…</p>
+            <LedgerSkeleton rows={5} />
           ) : (
             <StockLedger
               items={visibleMedicines}
@@ -514,7 +516,7 @@ function InventoryPage() {
           description="Items with a gap in the current 30-day demand plan."
         >
           {isLoadingMedicines ? (
-            <p className="text-sm text-muted">Loading restock needs…</p>
+            <LedgerSkeleton rows={3} />
           ) : restockItems.length === 0 ? (
             <div className="rounded-md border border-success-line bg-success-bg px-4 py-4 text-sm text-success-ink">
               All rated medicines meet the 30-day target.
@@ -570,40 +572,35 @@ function InventoryPage() {
         </Panel>
       </div>
 
-      {isAdmin && isModalOpen && (
-        <>
-          <div
-            aria-hidden="true"
-            className="fixed inset-0 z-40 bg-ink/30 backdrop-blur-sm"
-            onClick={closeModal}
-          />
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="stock-modal-title"
-            className="fixed left-1/2 top-16 z-50 max-h-[calc(100vh-5rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 overflow-y-auto sm:top-20 sm:max-h-[calc(100vh-6rem)]"
+      {isAdmin && (
+        <Modal
+          open={isModalOpen}
+          onClose={closeModal}
+          labelledBy="stock-modal-title"
+          size="md"
+        >
+          <Panel
+            titleId="stock-modal-title"
+            title={
+              isSettingRate
+                ? 'Set usage rate'
+                : isAdding
+                  ? 'Add stock'
+                  : 'Remove stock'
+            }
+            description={
+              isSettingRate
+                ? 'Choose how many units one case needs, and which cases the rate applies to.'
+                : isAdding
+                  ? 'Record units received into this ledger.'
+                  : 'Record units issued or used from this ledger.'
+            }
+            actions={
+              <IconButton label="Close stock form" onClick={closeModal}>
+                <CloseIcon />
+              </IconButton>
+            }
           >
-            <Panel
-              title={
-                isSettingRate
-                  ? 'Set usage rate'
-                  : isAdding
-                    ? 'Add stock'
-                    : 'Remove stock'
-              }
-              description={
-                isSettingRate
-                  ? 'Choose how many units one case needs, and which cases the rate applies to.'
-                  : isAdding
-                    ? 'Record units received into this ledger.'
-                    : 'Record units issued or used from this ledger.'
-              }
-              actions={
-                <IconButton label="Close stock form" onClick={closeModal}>
-                  <CloseIcon />
-                </IconButton>
-              }
-            >
               <form onSubmit={handleSubmit} className="space-y-5">
                 <div className="flex gap-2 border-b border-line pb-5">
                   <Button
@@ -727,6 +724,29 @@ function InventoryPage() {
                           value={sharePercent}
                           onChange={(event) => {
                             setSharePercent(event.target.value)
+                            setError('')
+                          }}
+                          disabled={formDisabled}
+                          className="tabular-data"
+                        />
+                      </Field>
+
+                      <Field
+                        label="Yearly usage"
+                        htmlFor="rate-yearly-sales"
+                        hint="Total units used per year, in the medicine's own unit. Blank clears it."
+                      >
+                        <Input
+                          id="rate-yearly-sales"
+                          type="number"
+                          min="0"
+                          step="any"
+                          inputMode="decimal"
+                          placeholder="e.g. 1200"
+                          value={yearlySales}
+                          onChange={(event) => {
+                            const v = event.target.value
+                            setYearlySales(v === '' ? '' : v)
                             setError('')
                           }}
                           disabled={formDisabled}
@@ -927,9 +947,8 @@ function InventoryPage() {
                         : 'Remove from stock'}
                 </Button>
               </form>
-            </Panel>
-          </div>
-        </>
+          </Panel>
+        </Modal>
       )}
     </section>
   )

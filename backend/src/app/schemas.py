@@ -42,6 +42,10 @@ class DemandRateUpdate(BaseModel):
     applies_to_share: float = Field(ge=0, le=1)
 
 
+class YearlySalesUpdate(BaseModel):
+    yearly_sales: int | None = Field(default=None, ge=0)
+
+
 class SupplyPlanItem(BaseModel):
     medicine: str
     unit: str
@@ -75,6 +79,9 @@ class SupplyPlanMedicine(BaseModel):
     diseases: list[str]
     has_unrated: bool
     has_no_forecast: bool
+    baseline: int | None = None
+    outbreak: int | None = None
+    has_no_baseline: bool = False
 
 
 class SupplyPlanResponse(BaseModel):

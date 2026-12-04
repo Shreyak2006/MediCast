@@ -135,7 +135,7 @@ function DashboardPage() {
       setError('')
       try {
         const data = await getSupplyPlan({
-          month: monthKey,
+          start_date: `${monthKey}-01`,
           days: Number(horizonDays),
         })
         if (!cancelled) {
@@ -282,22 +282,31 @@ function DashboardPage() {
       return (b.gap ?? 0) - (a.gap ?? 0)
     })
     .slice(0, 5)
-    .map((item: SupplyPlanMedicine) => ({
-      key: item.medicine,
-      title: item.medicine,
-      subtitle: item.diseases.map(diseaseLabel).join(', ') || 'No disease linked',
-      meta: `+${formatNumber(item.gap ?? 0)}`,
-      unit: item.unit,
-      metaTone: 'warning' as const,
-      badge: (
-        <CoverStatus
-          info={getCoverInfoFromPlanMedicine(item)}
-          compact
-          showDetail={false}
-          label="days"
-        />
-      ),
-    }))
+    .map((item: SupplyPlanMedicine) => {
+      // Dashboard text on medicine rows
+      let subtitle = item.diseases.map(diseaseLabel).join(', ') || 'No disease linked'
+      if (item.has_no_baseline) {
+        subtitle += ' · Excludes normal usage'
+      } else if (item.baseline !== null && item.outbreak !== null) {
+        subtitle += ` · Normal use ${item.baseline} + outbreak ${item.outbreak}`
+      }
+      return {
+        key: item.medicine,
+        title: item.medicine,
+        subtitle,
+        meta: `+${formatNumber(item.gap ?? 0)}`,
+        unit: item.unit,
+        metaTone: 'warning' as const,
+        badge: (
+          <CoverStatus
+            info={getCoverInfoFromPlanMedicine(item)}
+            compact
+            showDetail={false}
+            label="days"
+          />
+        ),
+      }
+    })
 
   const setupItems = [...setupMedicines]
     .sort(
@@ -307,6 +316,15 @@ function DashboardPage() {
     )
     .slice(0, 5)
     .map((item) => {
+      // Dashboard text on medicine rows
+      let subtitle = item.diseases.map(diseaseLabel).join(', ') || 'No disease linked'
+      if (item.has_no_baseline) {
+        subtitle += ' · Excludes normal usage'
+      } else if (item.baseline !== null && item.outbreak !== null) {
+        subtitle += ` · Normal use ${item.baseline} + outbreak ${item.outbreak}`
+      } else if (item.outbreak === null) {
+        // show nothing extra for that part — do not append
+      }
       const reasons: string[] = []
       if (item.has_unrated) reasons.push('needs a usage rate')
       if (item.has_no_forecast) reasons.push('forecast unavailable')
@@ -314,9 +332,7 @@ function DashboardPage() {
       return {
         key: item.medicine,
         title: item.medicine,
-        subtitle: `${
-          item.diseases.map(diseaseLabel).join(', ') || 'No disease linked'
-        } · ${reasons.join(' and ')}`,
+        subtitle,
         badge: (
           <StatusBadge tone="warning">
             {item.has_unrated ? 'Set rate' : 'No forecast'}

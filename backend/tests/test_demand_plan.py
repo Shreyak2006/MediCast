@@ -7,6 +7,7 @@ Forecasts are patched so the tests do not depend on the seasonal model values.
 
 import sys
 from contextlib import contextmanager
+from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 
@@ -52,8 +53,7 @@ def _plan(inventory):
     return demand_plan.build_supply_plan(
         inventory=inventory,
         state="Karnataka",
-        year=2026,
-        month=6,
+        start_date=date(2026, 6, 1),
         days=30,
     )
 
@@ -214,6 +214,114 @@ def test_empty_inventory_returns_an_empty_plan():
     assert plan["medicines"] == []
     assert plan["state"] == "Karnataka"
     assert plan["days"] == 30
+
+
+def _item_with_yearly_sales(medicine, yearly_sales, rates, unit="units", is_active=True):
+    return {
+        "medicine": medicine,
+        "unit": unit,
+        "quantity": 0,
+        "is_active": is_active,
+        "rates": rates,
+        "yearly_sales": yearly_sales,
+    }
+
+
+def _plan_with_yearly_sales(inventory):
+    return demand_plan.build_supply_plan(
+        inventory=inventory,
+        state="Karnataka",
+        start_date=date(2026, 6, 1),
+        days=30,
+    )
+
+
+def test_medicine_with_yearly_sales_baseline_present():
+    """baseline_units is computed and added to the combined required."""
+    inventory = [
+        _item_with_yearly_sales("Paracetamol", 1200, [_rate("dengue", 12)], unit="tablets"),
+    ]
+    with _forecasts({"dengue": (10.0, "available", None)}):
+        plan = _plan_with_yearly_sales(inventory)
+
+    paracetamol = _medicine(plan, "Paracetamol")
+    # baseline = ceil(1200 / 365 * 30) = ceil(98.63) = 99
+    assert paracetamol["baseline"] == 99
+    # outbreak = ceil(10 * 1.0 * 12) = 120
+    assert paracetamol["outbreak"] == 120
+    # required = 99 + 120 = 219
+    assert paracetamol["required"] == 219
+    assert paracetamol["has_no_baseline"] is False
+
+
+def test_medicine_with_yearly_sales_null():
+    """baseline_units is null, has_no_baseline true, required from outbreak only."""
+    inventory = [
+        _item_with_yearly_sales("Paracetamol", None, [_rate("dengue", 12)], unit="tablets"),
+    ]
+    with _forecasts({"dengue": (10.0, "available", None)}):
+        plan = _plan_with_yearly_sales(inventory)
+
+    paracetamol = _medicine(plan, "Paracetamol")
+    assert paracetamol["baseline"] is None
+    assert paracetamol["outbreak"] == 120
+    # required = outbreak only = 120 (has_no_baseline=True)
+    assert paracetamol["required"] == 120
+    assert paracetamol["has_no_baseline"] is True
+
+
+def test_shared_medicine_baseline_counted_once():
+    """baseline is added once per medicine, not once per disease."""
+    inventory = [
+        _item_with_yearly_sales("ORS", 365, [
+            _rate("cholera", 10),
+            _rate("dengue", 2),
+        ], unit="litres"),
+    ]
+    with _forecasts(
+        {
+            "dengue": (10.0, "available", None),
+            "cholera": (5.0, "available", None),
+        }
+    ):
+        plan = _plan_with_yearly_sales(inventory)
+
+    ors = _medicine(plan, "ORS")
+    # baseline = ceil(365 / 365 * 30) = 30, added once
+    assert ors["baseline"] == 30
+    # outbreak = ceil(10 * 1.0 * 10) + ceil(5 * 1.0 * 2) = 50 + 20 = 70? Wait
+    # cholera: ceil(5.0 * 1.0 * 10) = 50, dengue: ceil(10.0 * 1.0 * 2) = 20
+    # outbreak = 50 + 20 = 70
+    assert ors["outbreak"] == 70
+    # required = 30 + 70 = 100 (baseline counted once)
+    assert ors["required"] == 100
+    assert ors["has_no_baseline"] is False
+
+
+def test_outbreak_null_when_required_withheld_due_to_unrated():
+    """outbreak is null when combined required is withheld, baseline stays."""
+    # Paracetamol with yearly_sales=1200, but one disease has per_case=None (unrated)
+    # This makes has_unrated=True, which causes required to be withheld (None),
+    # even though baseline is known.
+    inventory = [
+        _item_with_yearly_sales("Paracetamol", 1200, [
+            _rate("dengue", None),  # unrated per_case
+        ], unit="tablets"),
+    ]
+    with _forecasts({"dengue": (10.0, "available", None)}):
+        plan = _plan_with_yearly_sales(inventory)
+
+    paracetamol = _medicine(plan, "Paracetamol")
+    # baseline is known from yearly_sales, so it stays
+    assert paracetamol["baseline"] == 99  # ceil(1200/365*30) = 99
+    # outbreak is null because required is withheld due to unrated disease
+    assert paracetamol["outbreak"] is None
+    # required is null because of the unrated disease
+    assert paracetamol["required"] is None
+    # has_no_baseline is False because yearly_sales is set
+    assert paracetamol["has_no_baseline"] is False
+    # has_unrated is True because per_case is None
+    assert paracetamol["has_unrated"] is True
 
 
 if __name__ == "__main__":

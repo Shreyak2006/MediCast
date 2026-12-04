@@ -5,6 +5,7 @@ from ..db import get_connection
 from ..dependencies import get_admin_user, get_current_user
 from ..schemas import (
     DemandRateUpdate,
+    YearlySalesUpdate,
     InventoryItem,
     InventoryUpdate,
     MedicineCreate,
@@ -113,3 +114,21 @@ def update_demand_rate(
             raise HTTPException(status_code=404, detail="Medicine not found")
         except inventory_repo.DiseaseNotFound:
             raise HTTPException(status_code=422, detail="Unknown disease")
+
+
+@router.put("/inventory/yearly-sales", response_model=InventoryItem)
+def set_yearly_sales(
+    update: YearlySalesUpdate,
+    admin: dict = Depends(get_admin_user),
+):
+    medicine = _normalize_medicine_name(update.medicine)
+    with get_connection() as connection:
+        try:
+            return inventory_repo.set_yearly_sales(
+                connection,
+                int(admin["hospital_id"]),
+                medicine,
+                update.yearly_sales,
+            )
+        except inventory_repo.MedicineNotFound:
+            raise HTTPException(status_code=404, detail="Medicine not found")
