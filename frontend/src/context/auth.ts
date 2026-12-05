@@ -18,11 +18,10 @@ export type CreateOrganizationInput = {
   hospital_type: HospitalType
 }
 
-export type OrganizationUpdateInput = CreateOrganizationInput & { code: string }
+export type OrganizationUpdateInput = CreateOrganizationInput
 
 export type UserUpdateInput = {
   name: string
-  email: string
 }
 
 export type PasswordChangeInput = {

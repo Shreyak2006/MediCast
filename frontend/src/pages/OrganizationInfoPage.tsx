@@ -60,7 +60,6 @@ function OrganizationInfoPage() {
 
   const [isEditing, setIsEditing] = useState(false)
   const [name, setName] = useState(organization?.name ?? '')
-  const [code, setCode] = useState(organization?.code ?? '')
   const [state, setState] = useState(organization?.state ?? '')
   const [district, setDistrict] = useState(organization?.district ?? '')
   const [pincode, setPincode] = useState(organization?.pincode ?? '')
@@ -74,7 +73,6 @@ function OrganizationInfoPage() {
 
   function startEditing() {
     setName(organization?.name ?? '')
-    setCode(organization?.code ?? '')
     setState(organization?.state ?? '')
     setDistrict(organization?.district ?? '')
     setPincode(organization?.pincode ?? '')
@@ -102,7 +100,7 @@ function OrganizationInfoPage() {
     event.preventDefault()
     setStatus(null)
 
-    if (!name.trim() || !code.trim() || !state || !district) {
+    if (!name.trim() || !state || !district) {
       setStatus({ type: 'error', message: 'Complete all required fields.' })
       return
     }
@@ -119,7 +117,6 @@ function OrganizationInfoPage() {
     try {
       await updateOrganization({
         name: name.trim(),
-        code: code.trim().toUpperCase(),
         state,
         district,
         pincode,
@@ -204,14 +201,14 @@ function OrganizationInfoPage() {
               <Field
                 label="Organization code"
                 htmlFor="org-code"
-                hint="Shared with team members when they join."
+                hint="Organization code cannot be changed."
               >
                 <Input
                   id="org-code"
-                  value={code}
-                  onChange={(event) => setCode(event.target.value.toUpperCase())}
-                  className="font-mono tracking-widest"
-                  required
+                  value={organization?.code ?? ''}
+                  className="cursor-not-allowed bg-paper font-mono tracking-widest text-muted"
+                  readOnly
+                  disabled
                 />
               </Field>
             </div>

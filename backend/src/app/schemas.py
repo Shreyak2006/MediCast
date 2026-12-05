@@ -196,7 +196,6 @@ class JoinRequestCreate(BaseModel):
 
 class UserUpdate(BaseModel):
     name: str
-    email: EmailStr
 
     @field_validator("name")
     @classmethod
@@ -214,7 +213,6 @@ class PasswordChange(BaseModel):
 
 class OrganizationUpdate(BaseModel):
     name: str
-    code: str
     state: str
     district: str
     pincode: str = Field(pattern=r"^[1-9][0-9]{5}$")
@@ -226,14 +224,6 @@ class OrganizationUpdate(BaseModel):
         value = value.strip()
         if not value:
             raise ValueError("This field is required")
-        return value
-
-    @field_validator("code")
-    @classmethod
-    def code_must_not_be_empty(cls, value: str) -> str:
-        value = value.strip().upper()
-        if not value:
-            raise ValueError("Organization code is required")
         return value
 
 

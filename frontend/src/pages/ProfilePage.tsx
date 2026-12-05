@@ -58,7 +58,6 @@ function ProfilePage() {
 
   const [isEditingProfile, setIsEditingProfile] = useState(false)
   const [name, setName] = useState(user?.name ?? '')
-  const [email, setEmail] = useState(user?.email ?? '')
   const [profileStatus, setProfileStatus] = useState<Status | null>(null)
   const [isSavingProfile, setIsSavingProfile] = useState(false)
 
@@ -107,7 +106,6 @@ function ProfilePage() {
 
   function startProfileEdit() {
     setName(user?.name ?? '')
-    setEmail(user?.email ?? '')
     setProfileStatus(null)
     setIsEditingProfile(true)
   }
@@ -121,14 +119,14 @@ function ProfilePage() {
     event.preventDefault()
     setProfileStatus(null)
 
-    if (!name.trim() || !email.trim()) {
-      setProfileStatus({ type: 'error', message: 'Name and email are required.' })
+    if (!name.trim()) {
+      setProfileStatus({ type: 'error', message: 'Name is required.' })
       return
     }
 
     setIsSavingProfile(true)
     try {
-      await updateProfile({ name: name.trim(), email: email.trim() })
+      await updateProfile({ name: name.trim() })
       setProfileStatus({ type: 'success', message: 'Profile saved.' })
       setIsEditingProfile(false)
       await refreshLogs()
@@ -196,14 +194,19 @@ function ProfilePage() {
                   required
                 />
               </Field>
-              <Field label="Email address" htmlFor="profile-email">
+              <Field
+                label="Email address"
+                htmlFor="profile-email"
+                hint="Email address cannot be changed."
+              >
                 <Input
                   id="profile-email"
                   type="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
+                  value={user?.email ?? ''}
                   autoComplete="email"
-                  required
+                  readOnly
+                  disabled
+                  className="cursor-not-allowed bg-paper text-muted"
                 />
               </Field>
             </div>

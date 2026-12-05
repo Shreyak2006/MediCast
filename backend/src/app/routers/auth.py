@@ -96,23 +96,18 @@ def read_me(user: dict = Depends(get_current_user)):
 def update_me(payload: UserUpdate, user: dict = Depends(get_current_user)):
     with get_connection() as connection:
         current = connection.execute(
-            "select name, email from users where id = %s", (user["id"],)
+            "select name from users where id = %s", (user["id"],)
         ).fetchone()
         changed = diff_fields(
-            {"name": current["name"], "email": current["email"]},
-            {"name": payload.name, "email": str(payload.email).lower()},
-            {"name": "Name", "email": "Email address"},
+            {"name": current["name"]},
+            {"name": payload.name},
+            {"name": "Name"},
         )
 
-        try:
-            connection.execute(
-                "update users set name = %s, email = %s where id = %s",
-                (payload.name, str(payload.email).lower(), user["id"]),
-            )
-        except UniqueViolation:
-            raise HTTPException(
-                status_code=409, detail="An account with this email already exists"
-            )
+        connection.execute(
+            "update users set name = %s where id = %s",
+            (payload.name, user["id"]),
+        )
 
         record_update(
             connection,

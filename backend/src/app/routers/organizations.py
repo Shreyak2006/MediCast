@@ -1,5 +1,4 @@
 from fastapi import APIRouter, Depends, HTTPException
-from psycopg.errors import UniqueViolation
 
 from ..auth_state import build_auth_state
 from ..db import get_connection
@@ -156,7 +155,7 @@ def update_organization(
     with get_connection() as connection:
         current = connection.execute(
             """
-            select name, join_code, state, district, pincode, hospital_type
+            select name, state, district, pincode, hospital_type
             from hospitals where id = %s
             """,
             (admin["hospital_id"],),
@@ -164,7 +163,6 @@ def update_organization(
         changed = diff_fields(
             {
                 "name": current["name"],
-                "code": current["join_code"],
                 "state": current["state"],
                 "district": current["district"],
                 "pincode": current["pincode"],
@@ -172,7 +170,6 @@ def update_organization(
             },
             {
                 "name": payload.name,
-                "code": payload.code,
                 "state": payload.state,
                 "district": payload.district,
                 "pincode": payload.pincode,
@@ -180,7 +177,6 @@ def update_organization(
             },
             {
                 "name": "Organization name",
-                "code": "Join code",
                 "state": "State",
                 "district": "District",
                 "pincode": "Pincode",
@@ -188,29 +184,23 @@ def update_organization(
             },
         )
 
-        try:
-            hospital = connection.execute(
-                """
-                update hospitals
-                set name = %s, join_code = %s, state = %s, district = %s,
-                    pincode = %s, hospital_type = %s
-                where id = %s
-                returning id, name, join_code, state, district, pincode, hospital_type
-                """,
-                (
-                    payload.name,
-                    payload.code,
-                    payload.state,
-                    payload.district,
-                    payload.pincode,
-                    payload.hospital_type,
-                    admin["hospital_id"],
-                ),
-            ).fetchone()
-        except UniqueViolation:
-            raise HTTPException(
-                status_code=409, detail="An organization with this code already exists"
-            )
+        hospital = connection.execute(
+            """
+            update hospitals
+            set name = %s, state = %s, district = %s,
+                pincode = %s, hospital_type = %s
+            where id = %s
+            returning id, name, join_code, state, district, pincode, hospital_type
+            """,
+            (
+                payload.name,
+                payload.state,
+                payload.district,
+                payload.pincode,
+                payload.hospital_type,
+                admin["hospital_id"],
+            ),
+        ).fetchone()
 
         record_update(
             connection,
