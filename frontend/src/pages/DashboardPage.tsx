@@ -39,11 +39,12 @@ const HORIZONS = [
 
 function getRecentMonths(count = 12): MonthOption[] {
   const today = new Date()
-  const lastFullMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1)
+  // Include the current month so the default plan matches Inventory.
+  const lastMonth = new Date(today.getFullYear(), today.getMonth(), 1)
   return Array.from({ length: count }, (_, index) => {
     const date = new Date(
-      lastFullMonth.getFullYear(),
-      lastFullMonth.getMonth() - count + 1 + index,
+      lastMonth.getFullYear(),
+      lastMonth.getMonth() - count + 1 + index,
       1,
     )
     const month = date.getMonth()

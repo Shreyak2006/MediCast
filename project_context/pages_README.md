@@ -162,10 +162,10 @@ stock quantity, so the same stock is never counted twice.
   show a small "Refreshing…" note.
 - A failed request shows a generic error and a **Try again** button; backend
   detail is not surfaced.
-- Month options: the last 12 **complete** calendar months. The current month is
-  excluded.
+- Month options: the last 12 calendar months, including the current month.
+  The current month is selected by default so the plan matches Inventory.
 - Horizon options: 15, 30, 60, or 90 days only.
-- Calls `GET /api/supply-plan?month=YYYY-MM&days=N`.
+- Calls `GET /api/supply-plan?start_date=YYYY-MM-01&days=N`.
 
 ### Readiness banner
 
@@ -353,7 +353,7 @@ Both are model estimates, not a live surveillance feed.
 | Aspect | Dashboard | Inventory | Calculator |
 |---|---|---|---|
 | Loads automatically | Yes | Yes, once on mount | No |
-| Month | Last 12 complete | Current month | Last 12 complete |
+| Month | Current month (selectable) | Current month | Current date |
 | Horizon | 15/30/60/90 days | Fixed 30 days | 15/30/60/90/180/365 days |
 | Disease scope | All diseases | All medicines | One selected disease |
 | Map | No | No | Dengue only |
@@ -416,9 +416,10 @@ Useful backend errors:
 - **Map coverage is partial.** The Calculator's dengue map only includes states
   present in the model's seasonal table. Missing states render as zero/low.
 - **Empty plan is valid.** A hospital with no rates gets an empty disease list,
-  not an error.
+  not an error; its active medicines are still listed as setup gaps.
 - **Date handling.** Month keys are `YYYY-MM`; the backend validates the pattern
-  and the frontend only offers complete months where relevant.
+  and the frontend offers the current month plus the previous 11 on the
+  Dashboard.
 
 ---
 

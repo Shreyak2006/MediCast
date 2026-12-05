@@ -55,6 +55,21 @@ def add_medicine(payload: MedicineCreate, admin: dict = Depends(get_admin_user))
             raise HTTPException(status_code=409, detail="Medicine already exists")
 
 
+@router.post("/medicines/retire", response_model=InventoryItem)
+def retire_medicine(payload: MedicineCreate, admin: dict = Depends(get_admin_user)):
+    medicine = _normalize_medicine_name(payload.medicine)
+
+    with get_connection() as connection:
+        try:
+            return inventory_repo.retire_medicine(
+                connection,
+                int(admin["hospital_id"]),
+                medicine,
+            )
+        except inventory_repo.MedicineNotFound:
+            raise HTTPException(status_code=404, detail="Medicine not found")
+
+
 @router.post("/inventory", response_model=InventoryItem)
 def add_inventory(update: InventoryUpdate, admin: dict = Depends(get_admin_user)):
     medicine = _normalize_medicine_name(update.medicine)

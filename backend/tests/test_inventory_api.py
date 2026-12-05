@@ -300,6 +300,30 @@ def test_inventory_is_isolated_between_hospitals():
         assert "Paracetamol" not in items_b
 
 
+def test_admin_can_retire_medicine_but_member_cannot():
+    with _api_fixture() as (_c, _a, users_a, _b, _users_b):
+        admin = _headers(users_a["admin"]["token"])
+        member = _headers(users_a["staff"]["token"])
+
+        forbidden = client.post(
+            "/api/medicines/retire",
+            headers=member,
+            json={"medicine": PARACETAMOL},
+        )
+        assert forbidden.status_code == 403
+
+        retired = client.post(
+            "/api/medicines/retire",
+            headers=admin,
+            json={"medicine": PARACETAMOL},
+        )
+        assert retired.status_code == 200, retired.text
+        assert retired.json()["is_active"] is False
+
+        items = _items(client.get("/api/inventory", headers=admin))
+        assert items[PARACETAMOL]["is_active"] is False
+
+
 def test_new_organization_gets_default_medicines_and_rates():
     email = f"org-{uuid4().hex}@example.com"
     connection = psycopg.connect(settings.database_url, row_factory=dict_row)

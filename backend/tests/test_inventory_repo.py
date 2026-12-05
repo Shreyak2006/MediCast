@@ -280,6 +280,28 @@ def test_custom_medicine_can_be_rated_for_a_disease():
             raise AssertionError("expected DiseaseNotFound")
 
 
+def test_retire_medicine_keeps_it_listed_but_inactive():
+    with _fixture() as (connection, hospital_id, _user_id, _other_id, _other_user):
+        retired = inventory_repo.retire_medicine(
+            connection, hospital_id, PARACETAMOL
+        )
+        assert retired["is_active"] is False
+        assert retired["rates"]
+
+        listed = {
+            item["medicine"]: item
+            for item in inventory_repo.list_inventory(connection, hospital_id)
+        }
+        assert listed[PARACETAMOL]["is_active"] is False
+
+        try:
+            inventory_repo.retire_medicine(connection, hospital_id, "Not tracked")
+        except inventory_repo.MedicineNotFound:
+            pass
+        else:
+            raise AssertionError("expected MedicineNotFound")
+
+
 if __name__ == "__main__":
     failures = []
     for name in sorted(n for n in dir() if n.startswith("test_")):

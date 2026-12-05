@@ -153,7 +153,26 @@ def build_supply_plan(
         unit = item.get("unit") or "units"
         yearly_sales = item.get("yearly_sales")
 
-        for rate in item.get("rates", []):
+        rates = item.get("rates", [])
+        total = medicine_totals.setdefault(
+            item["medicine"],
+            {
+                "medicine": item["medicine"],
+                "unit": unit,
+                "on_hand": on_hand,
+                "required": 0,
+                "has_rated": False,
+                "has_unrated": False,
+                "has_no_forecast": False,
+                "diseases": [],
+                "yearly_sales": yearly_sales,
+            },
+        )
+        if not rates:
+            # Keep active medicines with no rates visible as a setup gap.
+            total["has_unrated"] = True
+
+        for rate in rates:
             disease = rate["disease"]
             if disease not in forecasts:
                 forecasts[disease] = _forecast(
@@ -197,20 +216,6 @@ def build_supply_plan(
                 }
             )
 
-            total = medicine_totals.setdefault(
-                item["medicine"],
-                {
-                    "medicine": item["medicine"],
-                    "unit": unit,
-                    "on_hand": on_hand,
-                    "required": 0,
-                    "has_rated": False,
-                    "has_unrated": False,
-                    "has_no_forecast": False,
-                    "diseases": [],
-                    "yearly_sales": yearly_sales,
-                },
-            )
             if disease not in total["diseases"]:
                 total["diseases"].append(disease)
             if per_case is None:

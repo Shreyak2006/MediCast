@@ -194,7 +194,7 @@ def test_rate_share_applies_to_the_case_forecast():
     assert item["status"] == "critical"
 
 
-def test_retired_and_unrated_items_are_not_planned():
+def test_retired_items_are_excluded_and_unrated_items_need_a_rate():
     inventory = [
         _item("Retired item", 10, [_rate("dengue", 1)], is_active=False),
         _item("No rate item", 10, []),
@@ -203,7 +203,13 @@ def test_retired_and_unrated_items_are_not_planned():
         plan = _plan(inventory)
 
     assert plan["diseases"] == []
-    assert plan["medicines"] == []
+    assert [item["medicine"] for item in plan["medicines"]] == ["No rate item"]
+    unrated = plan["medicines"][0]
+    assert unrated["has_unrated"] is True
+    assert unrated["diseases"] == []
+    assert unrated["required"] is None
+    assert unrated["gap"] is None
+    assert unrated["status"] == "needs_rate"
 
 
 def test_empty_inventory_returns_an_empty_plan():

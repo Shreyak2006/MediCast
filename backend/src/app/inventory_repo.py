@@ -160,6 +160,28 @@ def create_medicine(
     return _item(connection, row)
 
 
+def retire_medicine(
+    connection: Connection,
+    hospital_id: int,
+    medicine: str,
+) -> dict:
+    """Mark a medicine inactive while keeping its stock and history."""
+    row = _select_medicine(connection, hospital_id, medicine, for_update=True)
+    if row is None:
+        raise MedicineNotFound(normalize_medicine_name(medicine))
+
+    updated = connection.execute(
+        """
+        update medicines
+        set is_active = false
+        where id = %s
+        returning id, name, unit, quantity, is_active
+        """,
+        (row["id"],),
+    ).fetchone()
+    return _item(connection, updated)
+
+
 def add_stock(
     connection: Connection,
     hospital_id: int,

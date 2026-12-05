@@ -121,3 +121,10 @@ export function addMedicine(medicine: string, unit?: string): Promise<InventoryI
     body: JSON.stringify(unit === undefined ? { medicine } : { medicine, unit }),
   })
 }
+
+export function retireMedicine(medicine: string): Promise<InventoryItem> {
+  return apiRequest<InventoryItem>('/api/medicines/retire', {
+    method: 'POST',
+    body: JSON.stringify({ medicine }),
+  })
+}
