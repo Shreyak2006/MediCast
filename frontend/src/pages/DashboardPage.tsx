@@ -39,12 +39,12 @@ const HORIZONS = [
 
 function getRecentMonths(count = 12): MonthOption[] {
   const today = new Date()
-  // Include the current month so the default plan matches Inventory.
-  const lastMonth = new Date(today.getFullYear(), today.getMonth(), 1)
-  return Array.from({ length: count }, (_, index) => {
+  // Past months, plus the current month and the next three.
+  const thisMonth = new Date(today.getFullYear(), today.getMonth(), 1)
+  return Array.from({ length: count + 4 }, (_, index) => {
     const date = new Date(
-      lastMonth.getFullYear(),
-      lastMonth.getMonth() - count + 1 + index,
+      thisMonth.getFullYear(),
+      thisMonth.getMonth() + index - count,
       1,
     )
     const month = date.getMonth()
@@ -120,10 +120,16 @@ function DashboardPage() {
   const [retryCount, setRetryCount] = useState(0)
 
   const months = useMemo(() => getRecentMonths(12), [])
-  const [monthKey, setMonthKey] = useState(months[months.length - 1].key)
+  const currentMonthKey = useMemo(() => {
+    const now = new Date()
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+  }, [])
+  const [monthKey, setMonthKey] = useState(currentMonthKey)
   const [horizonDays, setHorizonDays] = useState('30')
   const selectedMonth =
-    months.find((month) => month.key === monthKey) ?? months[months.length - 1]
+    months.find((month) => month.key === monthKey) ??
+    months.find((month) => month.key === currentMonthKey) ??
+    months[months.length - 1]
   const horizonLabel =
     HORIZONS.find((horizon) => String(horizon.days) === horizonDays)?.label ??
     `${horizonDays} days`
@@ -358,7 +364,9 @@ function DashboardPage() {
         actions={
           <div className="flex flex-wrap items-end gap-3">
             <label className="block w-40">
-              <span className="mb-1.5 block text-xs font-medium text-muted">Month</span>
+              <span className="mb-1.5 block text-xs font-medium text-muted">
+                Plan start month
+              </span>
               <Select
                 value={monthKey}
                 onChange={(event) => setMonthKey(event.target.value)}
@@ -373,7 +381,7 @@ function DashboardPage() {
             </label>
             <label className="block w-32">
               <span className="mb-1.5 block text-xs font-medium text-muted">
-                Horizon
+                Plan length
               </span>
               <Select
                 value={horizonDays}

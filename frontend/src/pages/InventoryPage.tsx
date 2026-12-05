@@ -600,7 +600,7 @@ function InventoryPage() {
           ) : (
             <StockLedger
               items={visibleMedicines}
-              onAction={isAdmin ? openModal : undefined}
+              onSetRate={isAdmin ? (name) => openModal(name, 'rate') : undefined}
               showCoverage
               coverByMedicine={coverByName}
               emptyMessage={
