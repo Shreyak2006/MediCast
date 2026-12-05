@@ -18,6 +18,15 @@ export const DEFAULT_SHARES: Record<AppliesTo, number> = {
   group_bc: 0.2,
 }
 
+export const APPLIES_TO_HELP: Record<AppliesTo, string> = {
+  all: 'Applies to every confirmed case.',
+  severe: 'Only cases with severe disease.',
+  antibiotic: 'Cases where antibiotics are part of treatment.',
+  under5: 'Only children under 5 years old.',
+  group_a: 'Dengue without warning signs, managed at home.',
+  group_bc: 'Dengue with warning signs or severe dengue, needing hospital care.',
+}
+
 export const DISEASE_LABELS: Record<string, string> = {
   dengue: 'Dengue',
   cholera: 'Cholera',

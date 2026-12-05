@@ -36,6 +36,7 @@ import {
   TARGET_DAYS,
 } from '../lib/cover'
 import {
+  APPLIES_TO_HELP,
   APPLIES_TO_LABELS,
   DEFAULT_SHARES,
   DISEASES,
@@ -758,7 +759,7 @@ function InventoryPage() {
                     <Field
                       label="Applies to"
                       htmlFor="rate-applies-to"
-                      hint="Choosing a group loads its usual share."
+                      hint={`${APPLIES_TO_HELP[appliesTo]} Choosing a group loads its usual share; the quantity is calculated from “Share of cases (%)”, not the group name.`}
                     >
                       <Select
                         id="rate-applies-to"

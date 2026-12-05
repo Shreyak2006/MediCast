@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import type { SupplyPlanDisease } from '../api/inventory'
 import { getCoverInfoFromPlanItem } from '../lib/cover'
 import { diseaseLabel, formatAppliesTo } from '../lib/demand'
@@ -63,7 +64,29 @@ function SupplyPlanTable({
                       Medicine
                     </th>
                     <th scope="col" className="min-w-[150px]">
-                      Applies to
+                      <span className="inline-flex items-center gap-1">
+                        Applies to
+                        <span
+                          className="inline-flex cursor-help items-center text-muted"
+                          title="The group describes which cases the rate covers. The quantity is driven by the share %, not the group name."
+                        >
+                          <svg
+                            viewBox="0 0 20 20"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.6"
+                            className="h-3.5 w-3.5"
+                            aria-hidden="true"
+                          >
+                            <circle cx="10" cy="10" r="7.25" />
+                            <path strokeLinecap="round" d="M10 9v4.5M10 6.5v.01" />
+                          </svg>
+                          <span className="sr-only">
+                            The group describes which cases the rate covers. The
+                            quantity is driven by the share %, not the group name.
+                          </span>
+                        </span>
+                      </span>
                     </th>
                     <th scope="col" className="text-right">
                       Per case
@@ -94,9 +117,14 @@ function SupplyPlanTable({
                         <td className="text-sm text-muted">{formatAppliesTo(item)}</td>
                         <td className="tabular-data text-right text-sm">
                           {item.per_case === null ? (
-                            <span className="inline-flex rounded-full bg-paper px-2 py-0.5 text-[11px] font-medium text-muted ring-1 ring-inset ring-line">
-                              Set rate
-                            </span>
+                            <Link
+                              to="/inventory"
+                              title="Set this rate in Inventory (admin only)"
+                            >
+                              <span className="inline-flex rounded-full bg-paper px-2 py-0.5 text-[11px] font-medium text-muted ring-1 ring-inset ring-line">
+                                Set rate
+                              </span>
+                            </Link>
                           ) : (
                             <span className="font-medium text-ink">
                               {formatNumber(item.per_case, 2)}
