@@ -117,10 +117,7 @@ function SupplyPlanTable({
                         <td className="text-sm text-muted">{formatAppliesTo(item)}</td>
                         <td className="tabular-data text-right text-sm">
                           {item.per_case === null ? (
-                            <Link
-                              to="/inventory"
-                              title="Set this rate in Inventory (admin only)"
-                            >
+                            <Link to="/inventory" title="Set this rate in Inventory">
                               <span className="inline-flex rounded-full bg-paper px-2 py-0.5 text-[11px] font-medium text-muted ring-1 ring-inset ring-line">
                                 Set rate
                               </span>

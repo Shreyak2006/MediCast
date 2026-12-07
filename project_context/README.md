@@ -412,12 +412,12 @@ handles stock and rate writes, and `routers/supply_plan.py` serves the plan.
 
 - `GET /api/inventory` — any signed-in member; returns active and retired
   medicine rows with units and demand rates.
-- `POST /api/medicines` — admin only; creates a medicine with quantity `0`.
-- `POST /api/inventory` — admin only; adds stock, creating the medicine when it
+- `POST /api/medicines` — any signed-in member; creates a medicine with quantity `0`.
+- `POST /api/inventory` — any signed-in member; adds stock, creating the medicine when it
   does not exist. Writes a `stock_movements` row with reason `add`.
-- `POST /api/inventory/remove` — admin only; validates the medicine and
+- `POST /api/inventory/remove` — any signed-in member; validates the medicine and
   available quantity (404 / 409 otherwise) and writes reason `remove`.
-- `PUT /api/inventory/rates` — admin only; upserts one rate for a
+- `PUT /api/inventory/rates` — any signed-in member; upserts one rate for a
   medicine/disease pair.
 - `GET /api/supply-plan?month=YYYY-MM&days=30` — any signed-in member; builds the
   disease-grouped plan for the hospital state.
@@ -722,7 +722,7 @@ Routes and access rules:
 | `/signup` | Public | Name, email, and password form |
 | `/organization` | Logged in, no organization | Choose Create Organization or Join Organization; redirects to `/dashboard` if one already exists |
 | `/dashboard` | Logged in + organization | Disease-grouped supply plan + backend dengue map |
-| `/inventory` | Logged in + organization | Read-only for members; admin add/remove stock and edit per-case rates |
+| `/inventory` | Logged in + organization | Members can view, add/remove stock, and edit per-case rates |
 | `/calculator` | Logged in + organization | One disease’s supply plan + backend seasonality chart |
 | `/profile` | Logged in + organization | Display-first account details, edit icon for name/email, and update history |
 | `/settings` | Logged in | Password form and System/Light/Dark appearance control; no organization required |
@@ -799,17 +799,15 @@ Analytics and plan values come from the backend, not frontend fixtures:
 - Charts use `recharts`. There is no generic stock ledger on the Dashboard and
   no total that adds tablets, litres, sets, courses, and blisters together.
 
-Inventory mutation is role-gated in both the UI and the backend:
+Inventory mutation is available to signed-in organization members:
 
-- **Admins** see **Add stock**, **Remove stock**, and **Set usage rate**
-  actions. Adding stock under a new name creates that medicine through
+- Any member can use **Add stock**, **Remove stock**, and **Set usage rate**.
+  Adding stock under a new name creates that medicine through
   `POST /api/inventory`; `POST /api/medicines` can also register an item at
   zero stock. Removals use `POST /api/inventory/remove`, and per-disease rates
   use `PUT /api/inventory/rates`. All writes go to PostgreSQL, and stock changes
   append a `stock_movements` audit row.
-- **Members** see a read-only inventory with no mutation controls and a notice
-  directing them to an admin. The backend returns `403` if a member calls a
-  mutation route directly.
+- Admin-only restrictions still apply to organization/member administration routes.
 
 ### 4.8 Connected mode
 

@@ -28,10 +28,8 @@ import {
   PlusIcon,
   SearchInput,
   Select,
-  StatusBadge,
   Toast,
 } from '../components/ui'
-import { useAuth } from '../context/useAuth'
 import {
   getCoverInfoFromDays,
   getCoverInfoFromPlanMedicine,
@@ -100,9 +98,6 @@ function LedgerSkeleton({ rows = 4 }: { rows?: number }) {
 }
 
 function InventoryPage() {
-  const { role } = useAuth()
-  const isAdmin = role === 'admin'
-
   const [medicines, setMedicines] = useState<InventoryItem[]>([])
   const [plan, setPlan] = useState<SupplyPlan | null>(null)
   const [medicine, setMedicine] = useState('')
@@ -304,7 +299,6 @@ function InventoryPage() {
     action: InventoryDialogMode = 'add',
     initialQuantity = '',
   ) {
-    if (!isAdmin) return
     const nextMedicine =
       medicineName ??
       medicines.find((item) => item.is_active)?.medicine ??
@@ -509,32 +503,22 @@ function InventoryPage() {
         title="Inventory"
         description="Track on-hand items, the diseases they serve, and the stock needed for the current demand plan."
         actions={
-          isAdmin ? (
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={() => openModal(undefined, 'add')}>
-                <PlusIcon /> Add stock
-              </Button>
-              <Button variant="secondary" onClick={() => openModal(undefined, 'remove')}>
-                <MinusIcon /> Remove stock
-              </Button>
-              <Button variant="secondary" onClick={() => openModal(undefined, 'rate')}>
-                <PencilIcon /> Set usage rate
-              </Button>
-            </div>
-          ) : (
-            <StatusBadge tone="neutral">Read only</StatusBadge>
-          )
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => openModal(undefined, 'add')}>
+              <PlusIcon /> Add stock
+            </Button>
+            <Button variant="secondary" onClick={() => openModal(undefined, 'remove')}>
+              <MinusIcon /> Remove stock
+            </Button>
+            <Button variant="secondary" onClick={() => openModal(undefined, 'rate')}>
+              <PencilIcon /> Set usage rate
+            </Button>
+          </div>
         }
       />
 
       {confirmation && (
         <Toast message={confirmation} onDismiss={() => setConfirmation('')} />
-      )}
-
-      {!isAdmin && (
-        <p className="rounded-md border border-line bg-surface px-4 py-3 text-sm text-muted">
-          Inventory is read-only for members. Contact an admin to add or remove stock.
-        </p>
       )}
 
       {retiredWithStock.length > 0 && (
@@ -600,7 +584,7 @@ function InventoryPage() {
           ) : (
             <StockLedger
               items={visibleMedicines}
-              onSetRate={isAdmin ? (name) => openModal(name, 'rate') : undefined}
+              onSetRate={(name) => openModal(name, 'rate')}
               showCoverage
               coverByMedicine={coverByName}
               emptyMessage={
@@ -654,16 +638,14 @@ function InventoryPage() {
                           {item.unit}
                         </span>
                       </p>
-                      {isAdmin && (
-                        <IconButton
-                          label={`Add ${formatNumber(neededUnits)} ${item.unit} of ${item.medicine}`}
-                          onClick={() =>
-                            openModal(item.medicine, 'add', String(neededUnits))
-                          }
-                        >
-                          <PlusIcon />
-                        </IconButton>
-                      )}
+                      <IconButton
+                        label={`Add ${formatNumber(neededUnits)} ${item.unit} of ${item.medicine}`}
+                        onClick={() =>
+                          openModal(item.medicine, 'add', String(neededUnits))
+                        }
+                      >
+                        <PlusIcon />
+                      </IconButton>
                     </div>
                   </li>
                 )
@@ -673,35 +655,34 @@ function InventoryPage() {
         </Panel>
       </div>
 
-      {isAdmin && (
-        <Modal
-          open={isModalOpen}
-          onClose={closeModal}
-          labelledBy="stock-modal-title"
-          size="md"
+      <Modal
+        open={isModalOpen}
+        onClose={closeModal}
+        labelledBy="stock-modal-title"
+        size="md"
+      >
+        <Panel
+          titleId="stock-modal-title"
+          title={
+            isSettingRate
+              ? 'Set usage rate'
+              : isAdding
+                ? 'Add stock'
+                : 'Remove stock'
+          }
+          description={
+            isSettingRate
+              ? 'Choose how many units one case needs, and which cases the rate applies to.'
+              : isAdding
+                ? 'Record units received into this ledger.'
+                : 'Record units issued or used from this ledger.'
+          }
+          actions={
+            <IconButton label="Close stock form" onClick={closeModal}>
+              <CloseIcon />
+            </IconButton>
+          }
         >
-          <Panel
-            titleId="stock-modal-title"
-            title={
-              isSettingRate
-                ? 'Set usage rate'
-                : isAdding
-                  ? 'Add stock'
-                  : 'Remove stock'
-            }
-            description={
-              isSettingRate
-                ? 'Choose how many units one case needs, and which cases the rate applies to.'
-                : isAdding
-                  ? 'Record units received into this ledger.'
-                  : 'Record units issued or used from this ledger.'
-            }
-            actions={
-              <IconButton label="Close stock form" onClick={closeModal}>
-                <CloseIcon />
-              </IconButton>
-            }
-          >
               <form onSubmit={handleSubmit} className="space-y-5">
                 <div className="flex gap-2 border-b border-line pb-5">
                   <Button
@@ -1166,7 +1147,6 @@ function InventoryPage() {
               </form>
           </Panel>
         </Modal>
-      )}
     </section>
   )
 }

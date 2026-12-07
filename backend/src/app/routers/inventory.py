@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from .. import inventory_repo
 from ..db import get_connection
-from ..dependencies import get_admin_user, get_current_user
+from ..dependencies import get_current_user
 from ..schemas import (
     DemandRateUpdate,
     YearlySalesUpdate,
@@ -40,14 +40,15 @@ def read_inventory(user: dict = Depends(get_current_user)):
 
 
 @router.post("/medicines", response_model=InventoryItem, status_code=201)
-def add_medicine(payload: MedicineCreate, admin: dict = Depends(get_admin_user)):
+def add_medicine(payload: MedicineCreate, user: dict = Depends(get_current_user)):
+    hospital_id = _hospital_id(user)
     medicine = _normalize_medicine_name(payload.medicine)
 
     with get_connection() as connection:
         try:
             return inventory_repo.create_medicine(
                 connection,
-                int(admin["hospital_id"]),
+                hospital_id,
                 medicine,
                 _normalize_unit(payload.unit),
             )
@@ -56,14 +57,15 @@ def add_medicine(payload: MedicineCreate, admin: dict = Depends(get_admin_user))
 
 
 @router.post("/medicines/retire", response_model=InventoryItem)
-def retire_medicine(payload: MedicineCreate, admin: dict = Depends(get_admin_user)):
+def retire_medicine(payload: MedicineCreate, user: dict = Depends(get_current_user)):
+    hospital_id = _hospital_id(user)
     medicine = _normalize_medicine_name(payload.medicine)
 
     with get_connection() as connection:
         try:
             return inventory_repo.retire_medicine(
                 connection,
-                int(admin["hospital_id"]),
+                hospital_id,
                 medicine,
             )
         except inventory_repo.MedicineNotFound:
@@ -71,32 +73,34 @@ def retire_medicine(payload: MedicineCreate, admin: dict = Depends(get_admin_use
 
 
 @router.post("/inventory", response_model=InventoryItem)
-def add_inventory(update: InventoryUpdate, admin: dict = Depends(get_admin_user)):
+def add_inventory(update: InventoryUpdate, user: dict = Depends(get_current_user)):
+    hospital_id = _hospital_id(user)
     medicine = _normalize_medicine_name(update.medicine)
 
     with get_connection() as connection:
         return inventory_repo.add_stock(
             connection,
-            int(admin["hospital_id"]),
+            hospital_id,
             medicine,
             update.quantity,
-            int(admin["id"]),
+            int(user["id"]),
             _normalize_unit(update.unit),
         )
 
 
 @router.post("/inventory/remove", response_model=InventoryItem)
-def remove_inventory(update: InventoryUpdate, admin: dict = Depends(get_admin_user)):
+def remove_inventory(update: InventoryUpdate, user: dict = Depends(get_current_user)):
+    hospital_id = _hospital_id(user)
     medicine = _normalize_medicine_name(update.medicine)
 
     with get_connection() as connection:
         try:
             return inventory_repo.remove_stock(
                 connection,
-                int(admin["hospital_id"]),
+                hospital_id,
                 medicine,
                 update.quantity,
-                int(admin["id"]),
+                int(user["id"]),
             )
         except inventory_repo.MedicineNotFound:
             raise HTTPException(status_code=404, detail="Medicine not found")
@@ -107,8 +111,9 @@ def remove_inventory(update: InventoryUpdate, admin: dict = Depends(get_admin_us
 @router.put("/inventory/rates", response_model=InventoryItem)
 def update_demand_rate(
     update: DemandRateUpdate,
-    admin: dict = Depends(get_admin_user),
+    user: dict = Depends(get_current_user),
 ):
+    hospital_id = _hospital_id(user)
     medicine = _normalize_medicine_name(update.medicine)
     disease = update.disease.strip().lower()
     if not disease:
@@ -118,7 +123,7 @@ def update_demand_rate(
         try:
             return inventory_repo.set_demand_rate(
                 connection,
-                int(admin["hospital_id"]),
+                hospital_id,
                 medicine,
                 disease,
                 update.per_case,
@@ -134,14 +139,15 @@ def update_demand_rate(
 @router.put("/inventory/yearly-sales", response_model=InventoryItem)
 def set_yearly_sales(
     update: YearlySalesUpdate,
-    admin: dict = Depends(get_admin_user),
+    user: dict = Depends(get_current_user),
 ):
+    hospital_id = _hospital_id(user)
     medicine = _normalize_medicine_name(update.medicine)
     with get_connection() as connection:
         try:
             return inventory_repo.set_yearly_sales(
                 connection,
-                int(admin["hospital_id"]),
+                hospital_id,
                 medicine,
                 update.yearly_sales,
             )
