@@ -37,7 +37,7 @@ on-hand stock ÷ daily usage                           = days of cover
 | Login / Signup | `/login`, `/signup` | Account creation and session |
 | Organization | `/organization` | Create/join a hospital organization with a join code |
 | Dashboard | `/dashboard` | Readiness banner, restock priorities, setup gaps, per-disease demand cards, dengue seasonality |
-| Inventory | `/inventory` | Hospital stock ledger, add/remove stock, set per-disease usage rates; admin-only writes |
+| Inventory | `/inventory` | Hospital stock ledger, add/remove stock, set per-disease usage rates; any organization member can edit |
 | Calculator | `/calculator` | Pick one disease, month, and horizon; see expected cases and per-medicine requirements |
 | Admin | `/admin` | Accept/reject join requests, manage members |
 | Settings / Profile | `/settings`, `/profile` | Account and organization settings |
@@ -352,6 +352,7 @@ psql -d Medicast -f src/app/migrations/003_auth_join_requests.sql
 psql -d Medicast -f src/app/migrations/004_update_logs.sql
 psql -d Medicast -f src/app/migrations/005_inventory_persistence.sql
 psql -d Medicast -f src/app/migrations/006_supply_demand.sql
+psql -d Medicast -f src/app/migrations/007_yearly_sales_and_remove_reason.sql
 ```
 
 `DATABASE_URL` is loaded from root `.env.local`, root `.env`, and

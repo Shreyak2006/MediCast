@@ -59,13 +59,13 @@ RequireAuth → AuthLayout → RequireOrganization → page
   baselines.
 - Every API call goes through `frontend/src/api/http.ts`, which attaches the
   bearer token stored in `localStorage` under `medicast.token`.
-- Reads are available to admins and members. All inventory writes require the
-  `admin` role on both the UI and the backend.
+- Reads and inventory writes are available to every authenticated member of an
+  organization. Admins and members have the same inventory permissions.
 - **New**: `GET /api/supply-plan` now returns `baseline`, `outbreak`, and
   `has_no_baseline` fields in each medicine summary (see §3.4).
 
-Do not treat the frontend guard as security. The backend re-checks the role via
-`get_admin_user` for every mutation.
+Do not treat the frontend guard as security. The backend re-checks the session
+and organization membership for every mutation.
 
 ---
 
@@ -234,8 +234,8 @@ Inventory's restock queue or the Calculator for those views.
   - `GET /api/inventory`
   - `GET /api/supply-plan` for the **current** month and 30 days
 - Reloads both after every successful add, remove, or rate update.
-- Members see a read-only ledger and no action buttons.
-- Admins get Add stock, Remove stock, and Set usage rate.
+- Every member sees the full ledger and the Add stock, Remove stock, and Set
+  usage rate actions. Admins and members have identical inventory permissions.
 
 ### Displayed values
 
@@ -251,7 +251,7 @@ Search filters both the stock ledger and the restock queue by medicine name and
 disease label. The stock and restock panels show their own filtered counts.
 
 Retired items (`is_active = false`) are excluded from the supply plan. If a
-retired item still holds stock, an error notice asks the admin to transfer it.
+retired item still holds stock, an error notice asks the user to transfer it.
 Migration 006 marks the old aggregate rows `Dengue medicines` and
 `Cholera medicines` as retired.
 
@@ -368,10 +368,12 @@ Both are model estimates, not a live surveillance feed.
 | Endpoint | Used by | Auth | Notes |
 |---|---|---|---|
 | `GET /api/inventory` | Inventory | Any org member | Hospital-scoped list |
-| `POST /api/inventory` | Inventory | Admin | Add stock; creates medicine if new |
-| `POST /api/inventory/remove` | Inventory | Admin | Rejects removal above stock with `409` |
-| `PUT /api/inventory/rates` | Inventory | Admin | Upserts one medicine/disease rate |
-| `POST /api/medicines` | Not called by these pages | Admin | Creates an empty medicine; client helper exists |
+| `POST /api/inventory` | Inventory | Any org member | Add stock; creates medicine if new |
+| `POST /api/inventory/remove` | Inventory | Any org member | Rejects removal above stock with `409` |
+| `PUT /api/inventory/rates` | Inventory | Any org member | Upserts one medicine/disease rate; may also save `yearly_sales` |
+| `PUT /api/inventory/yearly-sales` | Inventory | Any org member | Sets or clears yearly usage |
+| `POST /api/medicines` | Not called by these pages | Any org member | Creates an empty medicine; client helper exists |
+| `POST /api/medicines/retire` | Inventory | Any org member | Marks a medicine inactive |
 | `GET /api/supply-plan` | Dashboard, Inventory, Calculator | Any org member | `days` 15–365, `month` `YYYY-MM`; returns `baseline`, `outbreak`, `has_no_baseline` |
 | `GET /api/analytics/dengue-states` | Calculator | Logged-in user | State-level dengue estimates |
 | `GET /api/analytics/dengue-seasonality` | Dashboard, Calculator | Logged-in user | 12 monthly dengue values |
@@ -383,7 +385,7 @@ Useful backend errors:
 
 | Status | Meaning |
 |---|---|
-| `403` | No organization, or non-admin attempted a write |
+| `403` | No organization membership |
 | `404` | Medicine not found for remove/rate |
 | `409` | Duplicate medicine, or not enough stock to remove |
 | `422` | Invalid disease, empty medicine name, or invalid payload |
@@ -433,8 +435,8 @@ Useful backend errors:
 | Wrong on-hand quantity | `GET /api/inventory` for the hospital; stock movement history |
 | Calculator dengue map empty or all low | `/api/analytics/dengue-states`; state names in `dengue_model.json` |
 | Seasonality missing | It is dengue-only; check `/api/analytics/dengue-seasonality` |
-| Admin cannot edit | Role in `/api/auth/me`; backend `get_admin_user` |
-| Member sees no buttons | Expected; members are read-only |
+| Cannot edit inventory | Check `hospital_id` in `/api/auth/me`; the user must belong to an organization |
+| Member sees no buttons | Out of date; members can edit inventory in current builds |
 | Combined required is "—" | One disease using that medicine is unrated or has no forecast |
 | Restock queue says all rated items meet target but something is unrated | Restock only lists `gap > 0`; unrated items have null gap |
 | "Excludes normal usage" shown | `yearly_sales` is NULL for that medicine; baseline is not entered |
@@ -475,7 +477,7 @@ To change behavior:
 ## 12 What changed in this release
 
 - **baseline/outbreak fields** added to medicine summaries in `GET /api/supply-plan`
-- **`yearly_sales`** column now read/writable via PUT `/api/inventory/yearly-sales` (admin only)
+- **`yearly_sales`** column now read/writable via PUT `/api/inventory/yearly-sales` (any organization member)
 - **Dashboard medicine rows** show `"Normal use X + outbreak Y"` or `"Excludes normal usage"`
 - **New test**: `test_outbreak_null_when_required_withheld_due_to_unrated`
 - **Formula**: `required = baseline + outbreak` when all diseases rated/forecastable; `required = outbreak` when `yearly_sales` NULL and all diseases rated/forecastable; `required = null` when any disease unrated/forecast-less

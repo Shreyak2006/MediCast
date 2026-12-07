@@ -3,11 +3,11 @@
 This document explains how the data-processing pipeline works, how the backend works, how the frontend consumes the backend, and exactly which data-processing output the backend uses.
 
 > **Supply planning changed in migration 006.** The current model is one disease
-> with many medicines, per-disease rates in `medicine_demand_rates`, and a
-> disease-grouped `GET /api/supply-plan` response. Sections below that describe
-> `POST /api/calculate`, `services/index.py`, `yearly_sales`,
-> `UNITS_PER_CASE`, or `/api/inventory/cover` are historical. See section 3 for
-> the current contract.
+> with many medicines, per-disease rates in `medicine_demand_rates`, an optional
+> `medicines.yearly_sales` normal-use baseline, and a disease-grouped
+> `GET /api/supply-plan` response. Sections below that describe
+> `POST /api/calculate`, `services/index.py`, `UNITS_PER_CASE`, or
+> `/api/inventory/cover` are historical. See section 3 for the current contract.
 
 ## 1. Repository overview
 
@@ -233,7 +233,8 @@ backend/src/app/
 │   ├── 003_auth_join_requests.sql / .down.sql
 │   ├── 004_update_logs.sql / .down.sql
 │   ├── 005_inventory_persistence.sql / .down.sql
-│   └── 006_supply_demand.sql / .down.sql
+│   ├── 006_supply_demand.sql / .down.sql
+│   └── 007_yearly_sales_and_remove_reason.sql / .down.sql
 ├── routers/
 │   ├── inventory.py           # Stock list, add/remove, medicine create, rate edit
 │   ├── supply_plan.py         # GET /api/supply-plan
@@ -411,30 +412,40 @@ Inventory is stored in PostgreSQL and scoped to the signed-in user's hospital.
 handles stock and rate writes, and `routers/supply_plan.py` serves the plan.
 
 - `GET /api/inventory` — any signed-in member; returns active and retired
-  medicine rows with units and demand rates.
+  medicine rows with units, demand rates, and `yearly_sales`.
 - `POST /api/medicines` — any signed-in member; creates a medicine with quantity `0`.
+- `POST /api/medicines/retire` — any signed-in member; marks a medicine inactive
+  without deleting its stock or movement history.
 - `POST /api/inventory` — any signed-in member; adds stock, creating the medicine when it
   does not exist. Writes a `stock_movements` row with reason `add`.
 - `POST /api/inventory/remove` — any signed-in member; validates the medicine and
   available quantity (404 / 409 otherwise) and writes reason `remove`.
 - `PUT /api/inventory/rates` — any signed-in member; upserts one rate for a
-  medicine/disease pair.
+  medicine/disease pair. If the payload includes `yearly_sales`, it also saves
+  that value in the same request.
+- `PUT /api/inventory/yearly-sales` — any signed-in member; sets or clears a
+  medicine's optional normal-use baseline.
 - `GET /api/supply-plan?month=YYYY-MM&days=30` — any signed-in member; builds the
   disease-grouped plan for the hospital state.
 
 The planning formula is:
 
 ```text
-required units = ceil(expected cases × applies_to_share × units per case)
+baseline units = ceil(yearly_sales ÷ 365 × days)        # when yearly_sales is set
+outbreak units = ceil(expected cases × applies_to_share × units per case)
+required units = baseline units + outbreak units        # baseline once per medicine
 disease gap    = max(0, required units − on-hand stock)
 combined gap   = max(0, summed requirement − one on-hand quantity)
 ```
 
 `per_case = NULL` produces `needs_rate`; an unavailable forecast produces
-`no_forecast`. If a medicine is used by more than one disease and any of those
-rates or forecasts is missing, the combined requirement and gap are withheld
-(`null`) instead of reporting a partial total. Disease tables still show each
-complete disease row independently.
+`no_forecast`. If `yearly_sales` is `NULL`, `baseline` is `null`,
+`has_no_baseline` is `true`, and `required` uses the outbreak component only.
+If a medicine is used by more than one disease and any of those rates or
+forecasts is missing, the combined requirement and gap are withheld (`null`)
+instead of reporting a partial total. Disease tables still show each complete
+disease row independently. The baseline is counted once per physical medicine,
+never once per linked disease.
 
 Medicine names are matched with `lower(btrim(name))`, matching the unique index.
 New organizations receive the canonical catalog from
@@ -443,13 +454,13 @@ rows stay visible in Inventory but are excluded from the plan. The auth,
 organization, and admin endpoints are documented in section 3.9.
 
 Status codes: inventory and plan reads return `401` without a valid session,
-mutations return `403` for non-admins, unknown medicines return `404`, and
-duplicate creation or over-removal returns `409`. Every add or remove appends a
-`stock_movements` row in the same transaction.
+mutations return `403` when the caller has no organization, unknown medicines
+return `404`, and duplicate creation or over-removal returns `409`. Every add or
+remove appends a `stock_movements` row in the same transaction.
 
 ### 3.8 Database migrations
 
-The project's PostgreSQL database (`Medicast`) already exists and is managed in pgAdmin. `backend/src/app/migrations/` contains plain SQL migrations that are run by hand from pgAdmin's Query Tool. The backend connects to this database with `psycopg` and reads/writes these tables for authentication, organizations, join requests, update history, and inventory (plus the `sessions` and `join_requests` tables added by migration `003`, `update_logs` added by `004`, and inventory persistence added by `005`).
+The project's PostgreSQL database (`Medicast`) already exists and is managed in pgAdmin. `backend/src/app/migrations/` contains plain SQL migrations that are run by hand from pgAdmin's Query Tool. The backend connects to this database with `psycopg` and reads/writes these tables for authentication, organizations, join requests, update history, and inventory (plus the `sessions` and `join_requests` tables added by migration `003`, `update_logs` added by `004`, inventory persistence added by `005`, demand rates added by `006`, and the `yearly_sales` / `remove`-reason reconciliation added by `007`).
 
 ```text
 backend/src/app/migrations/
@@ -464,7 +475,9 @@ backend/src/app/migrations/
 ├── 005_inventory_persistence.sql    # yearly_sales, remove reason, cholera, default medicine rows
 ├── 005_inventory_persistence.down.sql # Reverses the 005 schema changes
 ├── 006_supply_demand.sql             # units, is_active, medicine_demand_rates, catalog seed
-└── 006_supply_demand.down.sql        # Reverses the 006 schema changes
+├── 006_supply_demand.down.sql        # Reverses the 006 schema changes
+├── 007_yearly_sales_and_remove_reason.sql # Reconciles yearly_sales and remove reason
+└── 007_yearly_sales_and_remove_reason.down.sql # Reverses the 007 reconciliation
 ```
 
 `001_init.sql` creates, in order:
@@ -511,7 +524,7 @@ Details:
 
 `004_update_logs.sql` adds an append-only `update_logs` table for profile, organization, member, join-request, and password changes. Each row stores the actor snapshot (`actor_user_id`, `actor_name`), a human-readable `section`, `action`, `subject_label`, `summary`, `changed_fields` JSON, and `changed_field_count`. The table has indexes for actor/history reads, hospital-wide reads, and section filtering. `004_update_logs.down.sql` drops only those indexes and the table. Password values and hashes are never written to this table.
 
-`005_inventory_persistence.sql` makes inventory durable and hospital-scoped. It adds `medicines.yearly_sales` (nullable, constrained to `>= 0`, now deprecated), expands `stock_movements.reason` to include `remove`, inserts the `cholera` disease row, and creates the two tracked medicine rows for every existing hospital at quantity `0`. `005_inventory_persistence.down.sql` drops `yearly_sales` and restores the original reason constraint, but intentionally leaves the seeded disease and medicine rows because they may already hold real stock and movements.
+`005_inventory_persistence.sql` makes inventory durable and hospital-scoped. It adds `medicines.yearly_sales` (nullable, constrained to `>= 0`), expands `stock_movements.reason` to include `remove`, inserts the `cholera` disease row, and creates the two tracked medicine rows for every existing hospital at quantity `0`. `005_inventory_persistence.down.sql` drops `yearly_sales` and restores the original reason constraint, but intentionally leaves the seeded disease and medicine rows because they may already hold real stock and movements.
 
 `006_supply_demand.sql` replaces the one-medicine-per-case model:
 
@@ -528,7 +541,7 @@ Details:
 `medicines.disease_id` and the nullable `unit`, but intentionally leaves the
 catalog medicine rows and their stock in place.
 
-Each file wraps everything in a single transaction (`begin`/`commit`) and uses plain statements without `if not exists`/`if exists`, so running a file twice fails loudly instead of silently skipping.
+Each file wraps everything in a single transaction (`begin`/`commit`). Files `001`–`006` use plain statements without `if not exists`/`if exists`, so running them twice fails loudly instead of silently skipping. `007_yearly_sales_and_remove_reason.sql` is deliberately idempotent (`if not exists` / `drop constraint if exists`) because it reconciles databases that applied `006` without `005`; it is safe to run more than once.
 
 How to run:
 
@@ -541,9 +554,10 @@ How to run:
 7. Open and execute `004_update_logs.sql` to add the update-history table.
 8. Open and execute `005_inventory_persistence.sql` to add yearly sales, the removal reason, and the default tracked medicine rows.
 9. Open and execute `006_supply_demand.sql` to add units, active flags, demand rates, and the canonical catalog.
-10. To undo, run the `.down.sql` files in reverse order: `006`, then `005`, then `004`, then `003`, then `002`, then `001`.
+10. Open and execute `007_yearly_sales_and_remove_reason.sql` to reconcile `yearly_sales` and the `remove` stock-movement reason on databases that skipped 005.
+11. To undo, run the `.down.sql` files in reverse order: `007`, then `006`, then `005`, then `004`, then `003`, then `002`, then `001`.
 
-The same files can also be applied from the command line, for example `psql -d Medicast -f backend/src/app/migrations/006_supply_demand.sql`. The active application database has migrations 001–006 applied.
+The same files can also be applied from the command line, for example `psql -d Medicast -f backend/src/app/migrations/007_yearly_sales_and_remove_reason.sql`. The active application database has migrations 001–007 applied.
 
 The backend reads the connection string from the `DATABASE_URL` environment variable (or `backend/.env`; see `backend/.env.example`). It defaults to `postgresql://postgres:postgres@localhost:5432/Medicast` for local development. dbmate is not used: these files do not follow dbmate's `<version>_<name>.up.sql` naming and dbmate would add its own `schema_migrations` tracking table. pgAdmin/psql remain the intended workflow.
 
@@ -628,7 +642,7 @@ frontend/src/
 ├── components/
 │   ├── ui.tsx               # Shared design primitives (headers, panels, fields, buttons)
 │   ├── NavBar.tsx           # Shared nav bar and profile dropdown
-│   ├── StockLedger.tsx      # Current-stock table with units, rates, and admin actions
+│   ├── StockLedger.tsx      # Current-stock table with units, rates, and member actions
 │   ├── SupplyPlanTable.tsx  # Disease-grouped supply-plan table
 │   ├── CoverStatus.tsx      # Cover badge with units needed/surplus
 │   ├── CoverageMeter.tsx    # Legacy coverage bar kept for compatibility
@@ -670,7 +684,8 @@ HTTP calls are grouped by feature under `frontend/src/api/`. Every helper calls 
 | `addMedicine()` | `POST /api/medicines` | Register a new medicine |
 | `addInventory()` | `POST /api/inventory` | Add stock for a medicine |
 | `removeInventory()` | `POST /api/inventory/remove` | Remove stock for a medicine |
-| `updateDemandRate()` | `PUT /api/inventory/rates` | Save units per case and applies-to share |
+| `updateDemandRate()` | `PUT /api/inventory/rates` | Save units per case, applies-to share, and optional `yearly_sales` |
+| `retireMedicine()` | `POST /api/medicines/retire` | Mark a medicine inactive |
 | `signup()` / `login()` | `POST /api/auth/signup` / `/login` | Create a session |
 | `getMe()` | `GET /api/auth/me` | Restore the current session |
 | `updateProfile()` | `PUT /api/auth/me` | Save your name and email |
@@ -801,11 +816,13 @@ Analytics and plan values come from the backend, not frontend fixtures:
 
 Inventory mutation is available to signed-in organization members:
 
-- Any member can use **Add stock**, **Remove stock**, and **Set usage rate**.
-  Adding stock under a new name creates that medicine through
+- Any member can use **Add stock**, **Remove stock**, **Set usage rate**, and
+  **Retire**. Adding stock under a new name creates that medicine through
   `POST /api/inventory`; `POST /api/medicines` can also register an item at
-  zero stock. Removals use `POST /api/inventory/remove`, and per-disease rates
-  use `PUT /api/inventory/rates`. All writes go to PostgreSQL, and stock changes
+  zero stock. Removals use `POST /api/inventory/remove`, per-disease rates and
+  optional yearly usage use `PUT /api/inventory/rates` (or
+  `PUT /api/inventory/yearly-sales` directly), and retirement uses
+  `POST /api/medicines/retire`. All writes go to PostgreSQL, and stock changes
   append a `stock_movements` audit row.
 - Admin-only restrictions still apply to organization/member administration routes.
 

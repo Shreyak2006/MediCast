@@ -32,18 +32,18 @@ def read_supply_plan(
         inventory = inventory_repo.list_inventory(connection, int(hospital_id))
 
     if start_date is not None:
-        start_date = date.fromisoformat(start_date)
+        resolved_start = date.fromisoformat(start_date)
     elif month is not None:
         # Deprecated: interpret month as YYYY-MM and use first day of that month as start
         year = int(month[:4])
         m = int(month[5:])
-        start_date = date(year, m, 1)
+        resolved_start = date(year, m, 1)
     else:
-        start_date = date.today()
+        resolved_start = date.today()
 
     return build_supply_plan(
         inventory=inventory,
         state=hospital["state"] if hospital else None,
-        start_date=start_date,
+        start_date=resolved_start,
         days=days,
     )

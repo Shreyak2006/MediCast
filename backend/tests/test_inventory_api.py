@@ -111,34 +111,32 @@ def test_inventory_and_supply_plan_require_authentication():
     assert client.get("/api/supply-plan").status_code == 401
 
 
-def test_member_can_read_but_cannot_mutate():
+def test_member_can_read_and_edit_inventory():
     with _api_fixture() as (_c, _a, users_a, _b, _users_b):
         member = _headers(users_a["staff"]["token"])
         assert client.get("/api/inventory", headers=member).status_code == 200
         assert client.get("/api/supply-plan", headers=member).status_code == 200
 
-        assert (
-            client.post(
-                "/api/inventory",
-                headers=member,
-                json={"medicine": PARACETAMOL, "quantity": 1},
-            ).status_code
-            == 403
+        added = client.post(
+            "/api/inventory",
+            headers=member,
+            json={"medicine": PARACETAMOL, "quantity": 1},
         )
-        assert (
-            client.put(
-                "/api/inventory/rates",
-                headers=member,
-                json={
-                    "medicine": PARACETAMOL,
-                    "disease": "dengue",
-                    "per_case": 12,
-                    "applies_to": "all",
-                    "applies_to_share": 1,
-                },
-            ).status_code
-            == 403
+        assert added.status_code == 200, added.text
+        assert added.json()["quantity"] == 1
+
+        rated = client.put(
+            "/api/inventory/rates",
+            headers=member,
+            json={
+                "medicine": PARACETAMOL,
+                "disease": "dengue",
+                "per_case": 12,
+                "applies_to": "all",
+                "applies_to_share": 1,
+            },
         )
+        assert rated.status_code == 200, rated.text
 
 
 def test_admin_stock_rate_and_supply_plan_flow():
@@ -300,21 +298,14 @@ def test_inventory_is_isolated_between_hospitals():
         assert "Paracetamol" not in items_b
 
 
-def test_admin_can_retire_medicine_but_member_cannot():
+def test_member_can_retire_medicine():
     with _api_fixture() as (_c, _a, users_a, _b, _users_b):
         admin = _headers(users_a["admin"]["token"])
         member = _headers(users_a["staff"]["token"])
 
-        forbidden = client.post(
-            "/api/medicines/retire",
-            headers=member,
-            json={"medicine": PARACETAMOL},
-        )
-        assert forbidden.status_code == 403
-
         retired = client.post(
             "/api/medicines/retire",
-            headers=admin,
+            headers=member,
             json={"medicine": PARACETAMOL},
         )
         assert retired.status_code == 200, retired.text
@@ -322,6 +313,53 @@ def test_admin_can_retire_medicine_but_member_cannot():
 
         items = _items(client.get("/api/inventory", headers=admin))
         assert items[PARACETAMOL]["is_active"] is False
+
+
+def test_yearly_sales_can_be_set_and_cleared():
+    with _api_fixture() as (_c, _a, users_a, _b, _users_b):
+        admin = _headers(users_a["admin"]["token"])
+
+        saved = client.put(
+            "/api/inventory/yearly-sales",
+            headers=admin,
+            json={"medicine": PARACETAMOL, "yearly_sales": 1200},
+        )
+        assert saved.status_code == 200, saved.text
+        assert saved.json()["yearly_sales"] == 1200
+
+        items = _items(client.get("/api/inventory", headers=admin))
+        assert items[PARACETAMOL]["yearly_sales"] == 1200
+
+        cleared = client.put(
+            "/api/inventory/yearly-sales",
+            headers=admin,
+            json={"medicine": PARACETAMOL, "yearly_sales": None},
+        )
+        assert cleared.status_code == 200, cleared.text
+        assert cleared.json()["yearly_sales"] is None
+
+
+def test_rate_update_can_save_yearly_sales_with_the_rate():
+    with _api_fixture() as (_c, _a, users_a, _b, _users_b):
+        admin = _headers(users_a["admin"]["token"])
+
+        rated = client.put(
+            "/api/inventory/rates",
+            headers=admin,
+            json={
+                "medicine": PARACETAMOL,
+                "disease": "dengue",
+                "per_case": 12,
+                "applies_to": "all",
+                "applies_to_share": 1,
+                "yearly_sales": 900,
+            },
+        )
+        assert rated.status_code == 200, rated.text
+        assert rated.json()["yearly_sales"] == 900
+
+        items = _items(client.get("/api/inventory", headers=admin))
+        assert items[PARACETAMOL]["yearly_sales"] == 900
 
 
 def test_new_organization_gets_default_medicines_and_rates():

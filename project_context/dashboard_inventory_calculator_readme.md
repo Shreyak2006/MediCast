@@ -35,8 +35,8 @@ cover days =  on_hand ÷ (required ÷ horizon days)
 | Input | Where it lives | Editable? |
 |---|---|---|
 | **Forecast** | Model (`dengue_data.py`, `cholera.py`) | No — model estimate |
-| **Demand rate** (`per_case`, share, group) | Inventory → “Set usage rate” | Yes, admin only |
-| **Stock** (`quantity`) | Inventory → Add/Remove stock | Yes, admin only |
+| **Demand rate** (`per_case`, share, group) | Inventory → “Set usage rate” | Yes, any member |
+| **Stock** (`quantity`) | Inventory → Add/Remove stock | Yes, any member |
 
 ### Key terms
 
@@ -191,11 +191,11 @@ tablets, litres, and sets cannot be added together.
 
 | Column | Meaning |
 |---|---|
-| **Medicine** | Name; clickable for admins to add stock. **Retired** badge if inactive |
+| **Medicine** | Name; clickable for members to add stock. **Retired** badge if inactive |
 | **On hand** | Current `quantity` + unit |
 | **Serves** | Diseases linked through demand rates; “No demand rate” if none |
 | **Cover estimate** | Cover badge from the 30-day plan (see legend below) |
-| **Actions** | Remove / Add stock icon buttons (admins only) |
+| **Actions** | Remove / Add stock icon buttons (any member) |
 
 The list includes retired medicines so leftover stock is never invisible.
 
@@ -212,11 +212,11 @@ Medicines from the current 30-day plan with **gap > 0**. Each row shows:
 - medicine name;
 - cover text: “No cover left”, “N days cover”, or “Cover unavailable”;
 - **`+N unit`** — units needed to reach the 30-day target;
-- an Add button prefilled with the gap (admins only).
+- an Add button prefilled with the gap (any member).
 
 Empty state: “All rated medicines meet the 30-day target.”
 
-### The edit dialog (admins)
+### The edit dialog (any member)
 
 One dialog with three modes: **Add stock**, **Remove stock**, **Usage rate**.
 
@@ -304,7 +304,7 @@ Both are labelled **model estimate, not a surveillance feed**.
 
 Rows whose `per_case` is `NULL` are why **Required** and **Gap** often read `—`:
 the seeded dengue IV fluids, infusion sets, and cannulas ship unset on purpose
-and show **Set rate** until an admin enters a local value.
+and show **Set rate** until a member enters a local value.
 
 ---
 

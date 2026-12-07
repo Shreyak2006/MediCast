@@ -121,7 +121,7 @@ def update_demand_rate(
 
     with get_connection() as connection:
         try:
-            return inventory_repo.set_demand_rate(
+            item = inventory_repo.set_demand_rate(
                 connection,
                 hospital_id,
                 medicine,
@@ -130,6 +130,14 @@ def update_demand_rate(
                 update.applies_to,
                 update.applies_to_share,
             )
+            if "yearly_sales" in update.model_fields_set:
+                item = inventory_repo.set_yearly_sales(
+                    connection,
+                    hospital_id,
+                    medicine,
+                    update.yearly_sales,
+                )
+            return item
         except inventory_repo.MedicineNotFound:
             raise HTTPException(status_code=404, detail="Medicine not found")
         except inventory_repo.DiseaseNotFound:

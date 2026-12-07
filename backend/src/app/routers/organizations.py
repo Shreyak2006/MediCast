@@ -25,6 +25,8 @@ def create_organization(
         current = connection.execute(
             "select hospital_id from users where id = %s", (user["id"],)
         ).fetchone()
+        if current is None:
+            raise HTTPException(status_code=404, detail="User not found")
         if current["hospital_id"] is not None:
             raise HTTPException(
                 status_code=409, detail="You already belong to an organization"
@@ -58,6 +60,10 @@ def create_organization(
                 code,
             ),
         ).fetchone()
+        if hospital is None:
+            raise HTTPException(
+                status_code=500, detail="Could not create organization"
+            )
 
         connection.execute(
             "update users set hospital_id = %s, role = 'admin' where id = %s",
@@ -91,6 +97,8 @@ def request_to_join(
         current = connection.execute(
             "select hospital_id from users where id = %s", (user["id"],)
         ).fetchone()
+        if current is None:
+            raise HTTPException(status_code=404, detail="User not found")
         if current["hospital_id"] is not None:
             raise HTTPException(
                 status_code=409, detail="You already belong to an organization"
@@ -160,6 +168,8 @@ def update_organization(
             """,
             (admin["hospital_id"],),
         ).fetchone()
+        if current is None:
+            raise HTTPException(status_code=404, detail="Organization not found")
         changed = diff_fields(
             {
                 "name": current["name"],
@@ -201,6 +211,8 @@ def update_organization(
                 admin["hospital_id"],
             ),
         ).fetchone()
+        if hospital is None:
+            raise HTTPException(status_code=404, detail="Organization not found")
 
         record_update(
             connection,
@@ -261,6 +273,8 @@ def leave_organization(user: dict = Depends(get_current_user)):
             """,
             (user["id"],),
         ).fetchone()
+        if current is None:
+            raise HTTPException(status_code=404, detail="User not found")
         if current["role"] == "admin":
             raise HTTPException(
                 status_code=400, detail="Admins cannot leave their organization"

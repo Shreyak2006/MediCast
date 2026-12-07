@@ -280,6 +280,25 @@ def test_custom_medicine_can_be_rated_for_a_disease():
             raise AssertionError("expected DiseaseNotFound")
 
 
+def test_yearly_sales_can_be_set_and_cleared():
+    with _fixture() as (connection, hospital_id, _user_id, _other_id, _other_user):
+        updated = inventory_repo.set_yearly_sales(
+            connection, hospital_id, PARACETAMOL, 1200
+        )
+        assert updated["yearly_sales"] == 1200
+
+        listed = {
+            item["medicine"]: item
+            for item in inventory_repo.list_inventory(connection, hospital_id)
+        }
+        assert listed[PARACETAMOL]["yearly_sales"] == 1200
+
+        cleared = inventory_repo.set_yearly_sales(
+            connection, hospital_id, PARACETAMOL, None
+        )
+        assert cleared["yearly_sales"] is None
+
+
 def test_retire_medicine_keeps_it_listed_but_inactive():
     with _fixture() as (connection, hospital_id, _user_id, _other_id, _other_user):
         retired = inventory_repo.retire_medicine(

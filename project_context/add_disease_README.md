@@ -185,7 +185,7 @@ Backend:
 | Test set under 30 rows | `TRAIN_END_YEAR` too high, or the disease has little recent data |
 | New disease never appears in the plan | No `diseases` row or no demand rate for that disease |
 | Plan says **No forecast** | `_forecast()` has no branch, or the model returns an unavailable status |
-| Plan says **Set rate** | `per_case` is `NULL`; an admin must set it in Inventory → Usage rate |
+| Plan says **Set rate** | `per_case` is `NULL`; a member must set it in Inventory → Usage rate |
 | Predictions unchanged after retraining | JSON not copied, or backend not restarted |
 | Weather has no effect | State-month not complete in `rain_latest.json`, or weather is intentionally off for this disease |
 

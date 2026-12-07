@@ -73,6 +73,8 @@ def accept_join_request(request_id: int, admin: dict = Depends(get_admin_user)):
             "select id, name, email, role from users where id = %s",
             (request["user_id"],),
         ).fetchone()
+        if member is None:
+            raise HTTPException(status_code=404, detail="Member not found")
         record_update(
             connection,
             actor=admin,
@@ -158,6 +160,9 @@ def update_member(
             ).fetchone()
         except UniqueViolation:
             raise HTTPException(status_code=409, detail="An account with this email already exists")
+
+        if updated is None:
+            raise HTTPException(status_code=404, detail="Member not found")
 
         record_update(
             connection,

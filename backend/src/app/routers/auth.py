@@ -47,6 +47,9 @@ def signup(payload: SignupRequest):
                 status_code=409, detail="An account with this email already exists"
             )
 
+        if user is None:
+            raise HTTPException(status_code=500, detail="Could not create account")
+
         token = _create_session(connection, user["id"])
         state = build_auth_state(connection, user["id"])
 
@@ -98,6 +101,8 @@ def update_me(payload: UserUpdate, user: dict = Depends(get_current_user)):
         current = connection.execute(
             "select name from users where id = %s", (user["id"],)
         ).fetchone()
+        if current is None:
+            raise HTTPException(status_code=404, detail="User not found")
         changed = diff_fields(
             {"name": current["name"]},
             {"name": payload.name},
@@ -130,6 +135,8 @@ def change_password(
         stored = connection.execute(
             "select password_hash from users where id = %s", (user["id"],)
         ).fetchone()
+        if stored is None:
+            raise HTTPException(status_code=404, detail="User not found")
         if not verify_password(payload.current_password, stored["password_hash"]):
             raise HTTPException(status_code=400, detail="Current password is incorrect")
 

@@ -6,7 +6,7 @@ stored, and how the Calculator turns it into a required quantity.
 **Short version**
 
 - `per_case` = units of one medicine that one case of a disease consumes.
-- It is **only entered in Inventory** (admin → “Set usage rate”).
+- It is **only entered in Inventory** (member → “Set usage rate”).
 - The **Calculator never edits it**; it only reads and displays it.
 - `NULL` means “not set locally” → the Calculator shows **Set rate** and
   **Needs rate**, never an invented number.
@@ -76,7 +76,7 @@ class DemandRateUpdate(BaseModel):
 
 ### Steps
 
-1. Sign in as an **admin** (members see “Read only”).
+1. Sign in as an organization member (admins and members can edit).
 2. Open **Inventory**.
 3. Click **Set usage rate**.
 4. Choose the **medicine** and **disease**. Picking a medicine/disease loads
@@ -130,7 +130,7 @@ So saving a rate:
 ### Seeded values
 
 The migration seeds provisional values for every hospital. `per_case = NULL`
-rows are intentional and appear as “Set rate” until an admin edits them.
+rows are intentional and appear as “Set rate” until a member edits them.
 
 | Medicine | Disease | `per_case` | `applies_to` | Share |
 |---|---|---|---|---|
@@ -256,8 +256,8 @@ That is why `NULL` and `0` must not be treated as the same thing.
    feeds the plan. Stock is edited through Add/Remove stock.
 7. **Yearly usage is separate.** `yearly_sales` drives the baseline component
    of the combined medicine plan; it does not replace `per_case`.
-8. **Permissions.** Only admins can write rates; members can view the plan but
-   not change values.
+8. **Permissions.** Any authenticated organization member can write rates;
+   non-members cannot view or change values.
 
 ---
 

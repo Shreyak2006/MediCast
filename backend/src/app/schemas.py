@@ -21,6 +21,7 @@ class InventoryItem(BaseModel):
     quantity: int
     is_active: bool = True
     rates: list[DemandRate] = Field(default_factory=list)
+    yearly_sales: int | None = None
 
 
 class InventoryUpdate(BaseModel):
@@ -40,9 +41,13 @@ class DemandRateUpdate(BaseModel):
     per_case: float | None = Field(ge=0)
     applies_to: AppliesTo = "all"
     applies_to_share: float = Field(ge=0, le=1)
+    # Accepted for compatibility with clients that save the rate dialog in one
+    # request. The dedicated year-sales endpoint remains the canonical path.
+    yearly_sales: int | None = Field(default=None, ge=0)
 
 
 class YearlySalesUpdate(BaseModel):
+    medicine: str
     yearly_sales: int | None = Field(default=None, ge=0)
 
 

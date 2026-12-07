@@ -37,6 +37,7 @@ psql -d Medicast -f src/app/migrations/003_auth_join_requests.sql
 psql -d Medicast -f src/app/migrations/004_update_logs.sql
 psql -d Medicast -f src/app/migrations/005_inventory_persistence.sql
 psql -d Medicast -f src/app/migrations/006_supply_demand.sql
+psql -d Medicast -f src/app/migrations/007_yearly_sales_and_remove_reason.sql
 
 # Run the development server
 uv run fastapi dev

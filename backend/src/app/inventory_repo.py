@@ -9,8 +9,9 @@ or more diseases, so a shared item such as ORS keeps a single quantity while
 serving both dengue and cholera.
 """
 
-from psycopg import Connection
+from psycopg import Connection, Cursor
 from psycopg.errors import UniqueViolation
+from psycopg.rows import DictRow
 
 from .services.supply_catalog import CATALOG
 
@@ -50,7 +51,15 @@ def normalize_medicine_name(medicine: str) -> str:
     return medicine.strip()
 
 
-def _rates(connection: Connection, medicine_id: int) -> list[dict]:
+def _required_row(cursor: Cursor[DictRow]) -> DictRow:
+    """Return the single expected row, failing loudly if the query returned none."""
+    row = cursor.fetchone()
+    if row is None:
+        raise RuntimeError("Expected a row from the database but got none")
+    return row
+
+
+def _rates(connection: Connection[DictRow], medicine_id: int) -> list[dict]:
     rows = connection.execute(_RATES_SELECT, (medicine_id,)).fetchall()
     return [
         {
@@ -66,42 +75,33 @@ def _rates(connection: Connection, medicine_id: int) -> list[dict]:
     ]
 
 
-def _item(connection: Connection, row: dict) -> dict:
+def _item(connection: Connection[DictRow], row: DictRow) -> dict:
+    yearly_sales = row.get("yearly_sales")
     return {
         "medicine": row["name"],
         "unit": row["unit"] or "units",
         "quantity": int(row["quantity"] or 0),
         "is_active": bool(row["is_active"]),
         "rates": _rates(connection, int(row["id"])),
+        "yearly_sales": int(yearly_sales) if yearly_sales is not None else None,
     }
 
 
-def _item_with_yearly_sales(connection: Connection, row: dict) -> dict:
-    return {
-        "medicine": row["name"],
-        "unit": row["unit"] or "units",
-        "quantity": int(row["quantity"] or 0),
-        "is_active": bool(row["is_active"]),
-        "rates": _rates(connection, int(row["id"])),
-        "yearly_sales": (
-            int(row["yearly_sales"])
-            if row["yearly_sales"] is not None
-            else None
-        ),
-    }
+def _item_with_yearly_sales(connection: Connection[DictRow], row: DictRow) -> dict:
+    return _item(connection, row)
 
 
 def _select_medicine(
-    connection: Connection,
+    connection: Connection[DictRow],
     hospital_id: int,
     medicine: str,
     *,
     for_update: bool = False,
-) -> dict | None:
+) -> DictRow | None:
     lock = " for update" if for_update else ""
     return connection.execute(
         f"""
-        select id, name, unit, quantity, is_active
+        select id, name, unit, quantity, is_active, yearly_sales
         from medicines
         where hospital_id = %s
           and lower(btrim(name)) = lower(btrim(%s))
@@ -111,7 +111,7 @@ def _select_medicine(
     ).fetchone()
 
 
-def list_inventory(connection: Connection, hospital_id: int) -> list[dict]:
+def list_inventory(connection: Connection[DictRow], hospital_id: int) -> list[dict]:
     rows = connection.execute(
         """
         select id, name, unit, quantity, is_active, yearly_sales
@@ -128,14 +128,14 @@ def list_inventory(connection: Connection, hospital_id: int) -> list[dict]:
 
 
 def get_inventory_item(
-    connection: Connection, hospital_id: int, medicine: str
+    connection: Connection[DictRow], hospital_id: int, medicine: str
 ) -> dict | None:
     row = _select_medicine(connection, hospital_id, medicine)
     return _item(connection, row) if row is not None else None
 
 
 def create_medicine(
-    connection: Connection,
+    connection: Connection[DictRow],
     hospital_id: int,
     medicine: str,
     unit: str = "units",
@@ -146,14 +146,16 @@ def create_medicine(
         # insert to a savepoint so a duplicate raises DuplicateMedicine without
         # leaving the caller's transaction unusable.
         with connection.transaction():
-            row = connection.execute(
-                """
-                insert into medicines (hospital_id, name, unit, quantity)
-                values (%s, %s, %s, 0)
-                returning id, name, unit, quantity, is_active
-                """,
-                (hospital_id, name, unit.strip() or "units"),
-            ).fetchone()
+            row = _required_row(
+                connection.execute(
+                    """
+                    insert into medicines (hospital_id, name, unit, quantity)
+                    values (%s, %s, %s, 0)
+                    returning id, name, unit, quantity, is_active, yearly_sales
+                    """,
+                    (hospital_id, name, unit.strip() or "units"),
+                )
+            )
     except UniqueViolation as error:
         raise DuplicateMedicine(name) from error
 
@@ -161,7 +163,7 @@ def create_medicine(
 
 
 def retire_medicine(
-    connection: Connection,
+    connection: Connection[DictRow],
     hospital_id: int,
     medicine: str,
 ) -> dict:
@@ -170,20 +172,22 @@ def retire_medicine(
     if row is None:
         raise MedicineNotFound(normalize_medicine_name(medicine))
 
-    updated = connection.execute(
-        """
-        update medicines
-        set is_active = false
-        where id = %s
-        returning id, name, unit, quantity, is_active
-        """,
-        (row["id"],),
-    ).fetchone()
+    updated = _required_row(
+        connection.execute(
+            """
+            update medicines
+            set is_active = false
+            where id = %s
+            returning id, name, unit, quantity, is_active, yearly_sales
+            """,
+            (row["id"],),
+        )
+    )
     return _item(connection, updated)
 
 
 def add_stock(
-    connection: Connection,
+    connection: Connection[DictRow],
     hospital_id: int,
     medicine: str,
     quantity: int,
@@ -196,16 +200,19 @@ def add_stock(
     each other. The movement row is written in the same transaction.
     """
     name = normalize_medicine_name(medicine)
-    row = connection.execute(
-        """
-        insert into medicines (hospital_id, name, unit, quantity)
-        values (%s, %s, %s, %s)
-        on conflict (hospital_id, lower(btrim(name))) do update
-        set quantity = medicines.quantity + excluded.quantity
-        returning id, name, unit, quantity, is_active, quantity - %s as old_quantity
-        """,
-        (hospital_id, name, unit.strip() or "units", quantity, quantity),
-    ).fetchone()
+    row = _required_row(
+        connection.execute(
+            """
+            insert into medicines (hospital_id, name, unit, quantity)
+            values (%s, %s, %s, %s)
+            on conflict (hospital_id, lower(btrim(name))) do update
+            set quantity = medicines.quantity + excluded.quantity
+            returning id, name, unit, quantity, is_active, yearly_sales,
+                      quantity - %s as old_quantity
+            """,
+            (hospital_id, name, unit.strip() or "units", quantity, quantity),
+        )
+    )
 
     _record_movement(
         connection,
@@ -219,7 +226,7 @@ def add_stock(
 
 
 def remove_stock(
-    connection: Connection,
+    connection: Connection[DictRow],
     hospital_id: int,
     medicine: str,
     quantity: int,
@@ -234,15 +241,17 @@ def remove_stock(
     if quantity > old_quantity:
         raise InsufficientStock(name)
 
-    updated = connection.execute(
-        """
-        update medicines
-        set quantity = %s
-        where id = %s
-        returning id, name, unit, quantity, is_active
-        """,
-        (old_quantity - quantity, row["id"]),
-    ).fetchone()
+    updated = _required_row(
+        connection.execute(
+            """
+            update medicines
+            set quantity = %s
+            where id = %s
+            returning id, name, unit, quantity, is_active, yearly_sales
+            """,
+            (old_quantity - quantity, row["id"]),
+        )
+    )
     _record_movement(
         connection,
         row["id"],
@@ -255,7 +264,7 @@ def remove_stock(
 
 
 def set_demand_rate(
-    connection: Connection,
+    connection: Connection[DictRow],
     hospital_id: int,
     medicine: str,
     disease: str,
@@ -297,34 +306,37 @@ def set_demand_rate(
 
 
 def set_yearly_sales(
-    connection: Connection,
+    connection: Connection[DictRow],
     hospital_id: int,
     medicine: str,
     yearly_sales: int | None,
 ) -> dict:
     """Set or clear yearly_sales for a medicine at this hospital.
 
-    Only callable by an admin. The medicine is looked up by normalized name
-    within the caller's hospital. Sets yearly_sales to the given integer
-    (>= 0) or clears it to NULL.
+    Available to any authenticated organization member. The medicine is looked
+    up by normalized name within the caller's hospital. Sets yearly_sales to
+    the given integer (>= 0) or clears it to NULL.
     """
     name = medicine.strip()
     row = _select_medicine(connection, hospital_id, name)
     if row is None:
-        raise inventory_repo.MedicineNotFound(name)
+        raise MedicineNotFound(name)
 
-    connection.execute(
-        """
-        update medicines
-        set yearly_sales = %s
-        where id = %s
-        """,
-        (yearly_sales, row["id"]),
+    updated = _required_row(
+        connection.execute(
+            """
+            update medicines
+            set yearly_sales = %s
+            where id = %s
+            returning id, name, unit, quantity, is_active, yearly_sales
+            """,
+            (yearly_sales, row["id"]),
+        )
     )
-    return inventory_repo._item_with_yearly_sales(connection, row)
+    return _item_with_yearly_sales(connection, updated)
 
 
-def ensure_default_inventory(connection: Connection, hospital_id: int) -> None:
+def ensure_default_inventory(connection: Connection[DictRow], hospital_id: int) -> None:
     """Seed the canonical medicine catalog and its rates for a hospital.
 
     Existing rows are left untouched: this is safe to call more than once and
@@ -383,7 +395,7 @@ def ensure_default_inventory(connection: Connection, hospital_id: int) -> None:
 
 
 def _record_movement(
-    connection: Connection,
+    connection: Connection[DictRow],
     medicine_id: int,
     user_id: int,
     old_quantity: int,
