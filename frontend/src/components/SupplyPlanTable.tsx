@@ -13,18 +13,18 @@ type SupplyPlanTableProps = {
 function ExpectedCases({ disease }: { disease: SupplyPlanDisease }) {
   if (disease.expected_cases === null) {
     return (
-      <span className="text-xs text-muted">
+      <span className="rounded-full bg-paper px-2.5 py-1 text-xs text-muted ring-1 ring-line">
         {disease.reason ?? 'Forecast unavailable'}
       </span>
     )
   }
 
   return (
-    <span className="text-xs text-muted">
-      <span className="tabular-data font-semibold text-ink">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-xs text-accent">
+      <span className="tabular-data font-semibold">
         {formatNumber(disease.expected_cases, 1)}
-      </span>{' '}
-      expected cases
+      </span>
+      <span>expected cases</span>
     </span>
   )
 }
@@ -35,7 +35,7 @@ function SupplyPlanTable({
 }: SupplyPlanTableProps) {
   if (diseases.length === 0) {
     return (
-      <div className="rounded-md border border-dashed border-line bg-paper px-5 py-8 text-center text-sm text-muted">
+      <div className="rounded-xl border border-dashed border-line bg-paper/70 px-5 py-8 text-center text-sm text-muted">
         {emptyMessage}
       </div>
     )
@@ -45,17 +45,17 @@ function SupplyPlanTable({
     <div className="space-y-6">
       {diseases.map((disease) => (
         <section key={disease.disease} aria-labelledby={`plan-${disease.disease}`}>
-          <div className="flex flex-wrap items-end justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3
               id={`plan-${disease.disease}`}
-              className="text-sm font-semibold tracking-tight text-ink"
+              className="text-base font-semibold tracking-tight text-ink"
             >
               {diseaseLabel(disease.disease)}
             </h3>
             <ExpectedCases disease={disease} />
           </div>
 
-          <div className="mt-3 overflow-hidden rounded-md border border-line bg-surface">
+          <div className="mt-3 overflow-hidden rounded-xl border border-line bg-surface">
             <div className="overflow-x-auto">
               <table className="data-table min-w-[760px]">
                 <thead>
@@ -100,7 +100,7 @@ function SupplyPlanTable({
                     <th scope="col" className="text-right">
                       Gap
                     </th>
-                    <th scope="col" className="min-w-[180px]">
+                    <th scope="col" className="min-w-[190px]">
                       Cover
                     </th>
                   </tr>
@@ -111,14 +111,14 @@ function SupplyPlanTable({
                     return (
                       <tr key={`${disease.disease}-${item.medicine}`} className="align-top">
                         <td>
-                          <p className="font-medium text-ink">{item.medicine}</p>
+                          <p className="font-semibold text-ink">{item.medicine}</p>
                           <p className="mt-0.5 text-xs text-muted">{item.unit}</p>
                         </td>
                         <td className="text-sm text-muted">{formatAppliesTo(item)}</td>
                         <td className="tabular-data text-right text-sm">
                           {item.per_case === null ? (
                             <Link to="/inventory" title="Set this rate in Inventory">
-                              <span className="inline-flex rounded-full bg-paper px-2 py-0.5 text-[11px] font-medium text-muted ring-1 ring-inset ring-line">
+                              <span className="inline-flex rounded-full bg-warn-bg px-2.5 py-0.5 text-[11px] font-medium text-warn-ink ring-1 ring-inset ring-warn-line transition-colors hover:bg-warn-bg/80">
                                 Set rate
                               </span>
                             </Link>
@@ -128,21 +128,21 @@ function SupplyPlanTable({
                             </span>
                           )}
                         </td>
-                        <td className="tabular-data text-right text-sm font-medium text-ink">
+                        <td className="tabular-data text-right text-sm font-semibold text-ink">
                           {item.required === null ? '—' : formatNumber(item.required)}
                         </td>
                         <td className="tabular-data text-right text-sm text-ink">
                           {formatNumber(item.on_hand)}
                         </td>
                         <td
-                          className={`tabular-data text-right text-sm font-medium ${
-                            gap > 0 ? 'text-signal-low' : 'text-muted'
+                          className={`tabular-data text-right text-sm font-semibold ${
+                            gap > 0 ? 'text-warn-ink' : 'text-muted'
                           }`}
                         >
                           {item.gap === null ? '—' : gap > 0 ? `+${formatNumber(gap)}` : '0'}
                         </td>
                         <td>
-                          <CoverStatus info={getCoverInfoFromPlanItem(item)} compact />
+                          <CoverStatus info={getCoverInfoFromPlanItem(item)} compact showBar />
                         </td>
                       </tr>
                     )
@@ -154,10 +154,11 @@ function SupplyPlanTable({
         </section>
       ))}
 
-      <p className="text-[11px] leading-5 text-muted">
+      <p className="text-xs leading-5 text-muted">
         Per-case values are provisional planning values. Items marked “Set rate”
-        are not estimated until a hospital admin enters a local value. Required
-        and Gap use the selected horizon; cover health uses a 30-day threshold.
+        are not estimated until a hospital team member enters a local value.
+        Required and Gap use the selected horizon; cover health uses a 30-day
+        threshold.
       </p>
     </div>
   )

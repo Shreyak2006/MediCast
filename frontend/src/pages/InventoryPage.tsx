@@ -36,6 +36,9 @@ import {
   TARGET_DAYS,
 } from '../lib/cover'
 import {
+  APPLIES_TO_HELP,
+  APPLIES_TO_LABELS,
+  DEFAULT_SHARES,
   DISEASES,
   diseaseLabel,
   formatAppliesTo,
@@ -65,10 +68,18 @@ function Metric({
   tone?: 'default' | 'warning'
 }) {
   return (
-    <div className="px-5 py-4">
+    <div
+      className={`rounded-xl border px-5 py-4 ${
+        tone === 'warning'
+          ? 'border-warn-line bg-warn-bg/50'
+          : 'border-line bg-paper/70'
+      }`}
+    >
       <p className="record-label">{label}</p>
       <p
-        className={`tabular-data mt-2 text-3xl font-semibold tracking-tight ${tone === 'warning' ? 'text-signal-low' : 'text-ink'}`}
+        className={`tabular-data mt-1.5 text-3xl font-semibold tracking-tight ${
+          tone === 'warning' ? 'text-warn-ink' : 'text-ink'
+        }`}
       >
         {value}
       </p>
@@ -84,7 +95,7 @@ function LedgerSkeleton({ rows = 4 }: { rows?: number }) {
       {Array.from({ length: rows }).map((_, index) => (
         <div
           key={index}
-          className="flex items-center justify-between gap-4 rounded-md border border-line bg-surface px-4 py-3"
+          className="flex items-center justify-between gap-4 rounded-xl border border-line bg-surface px-4 py-3.5"
         >
           <div className="min-w-0 flex-1 space-y-2">
             <div className="h-4 w-40 max-w-full animate-pulse rounded bg-line/60 motion-reduce:animate-none" />
@@ -118,6 +129,7 @@ function InventoryPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isRefreshing, setIsRefreshing] = useState(false)
+
   const [isAddingMedicine, setIsAddingMedicine] = useState(false)
   const [newMedicineName, setNewMedicineName] = useState('')
   const [newMedicineUnit, setNewMedicineUnit] = useState('')
@@ -159,6 +171,11 @@ function InventoryPage() {
   }, [])
 
   function populateRateFields(item: InventoryItem | undefined, disease: string) {
+    setYearlySales(
+      item?.yearly_sales !== null && item?.yearly_sales !== undefined
+        ? String(item.yearly_sales)
+        : '',
+    )
     const existing = item?.rates.find((rate) => rate.disease === disease)
     if (existing) {
       setPerCase(
@@ -209,6 +226,15 @@ function InventoryPage() {
         return
       }
 
+      const parsedYearly = yearlySales.trim()
+      if (parsedYearly !== '') {
+        const yearlyNum = Number(parsedYearly)
+        if (!Number.isFinite(yearlyNum) || yearlyNum < 0) {
+          setError('Yearly usage must be zero or greater, or blank to clear.')
+          return
+        }
+      }
+
       setError('')
       setIsSubmitting(true)
 
@@ -219,7 +245,7 @@ function InventoryPage() {
           per_case: parsedPerCase,
           applies_to: appliesTo,
           applies_to_share: share / 100,
-          yearly_sales: yearlySales === '' ? null : Number(yearlySales),
+          yearly_sales: parsedYearly === '' ? null : Math.round(Number(parsedYearly)),
         })
         await loadData({ quiet: true })
         setConfirmation(
@@ -501,7 +527,7 @@ function InventoryPage() {
       <PageHeader
         kicker="Stock management"
         title="Inventory"
-        description="Track on-hand items, the diseases they serve, and the stock needed for the current demand plan."
+        description="Track on-hand items, the diseases they serve, and the stock needed for the current 30-day demand plan."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => openModal(undefined, 'add')}>
@@ -535,9 +561,9 @@ function InventoryPage() {
 
       <Panel
         title="Stock position"
-        description="Counts, not summed units: tablets, litres, and sets cannot be added together."
+        description="Counts only, never summed units: tablets, litres, and sets cannot be added together."
       >
-        <div className="divide-y divide-line sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        <div className="grid gap-3 sm:grid-cols-3">
           <Metric
             label="Medicines"
             value={formatNumber(medicines.length)}
@@ -558,10 +584,10 @@ function InventoryPage() {
         </div>
       </Panel>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]">
         <Panel
           title="Stock items"
-          description={`On-hand items, units, and the diseases they serve. Showing ${formatNumber(visibleMedicines.length)} of ${formatNumber(medicines.length)}.`}
+          description={`Click any active row to adjust its per-case usage rate. Showing ${formatNumber(visibleMedicines.length)} of ${formatNumber(medicines.length)}.`}
           actions={
             <div className="flex w-full items-center gap-2 sm:w-auto">
               <SearchInput
@@ -572,7 +598,7 @@ function InventoryPage() {
                 onChange={setMedicineQuery}
               />
               {isRefreshing && (
-                <span className="shrink-0 text-xs text-muted" aria-live="polite">
+                <span className="shrink-0 text-xs font-medium text-accent" aria-live="polite">
                   Refreshing…
                 </span>
               )}
@@ -599,15 +625,16 @@ function InventoryPage() {
         <Panel
           title="Restock queue"
           description="Items with a gap in the current 30-day demand plan."
+          className="xl:self-start"
         >
           {isLoadingMedicines ? (
             <LedgerSkeleton rows={3} />
           ) : restockItems.length === 0 ? (
-            <div className="rounded-md border border-success-line bg-success-bg px-4 py-4 text-sm text-success-ink">
+            <div className="rounded-xl border border-success-line bg-success-bg px-4 py-4 text-sm font-medium text-success-ink">
               All rated medicines meet the 30-day target.
             </div>
           ) : visibleRestockItems.length === 0 ? (
-            <div className="rounded-md border border-dashed border-line bg-paper px-4 py-6 text-center text-sm text-muted">
+            <div className="rounded-xl border border-dashed border-line bg-paper px-4 py-6 text-center text-sm text-muted">
               No medicines in the restock queue match “{medicineQuery.trim()}”.
             </div>
           ) : (
@@ -619,10 +646,10 @@ function InventoryPage() {
                 return (
                   <li
                     key={item.medicine}
-                    className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                    className="flex items-start justify-between gap-3 py-3.5 first:pt-0 last:pb-0"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-ink">{item.medicine}</p>
+                      <p className="truncate text-sm font-semibold text-ink">{item.medicine}</p>
                       <p className="mt-1 text-xs text-muted">
                         {days === 0
                           ? 'No cover left'
@@ -632,7 +659,7 @@ function InventoryPage() {
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
-                      <p className="tabular-data text-sm font-medium text-signal-low">
+                      <p className="tabular-data text-sm font-semibold text-warn-ink">
                         +{formatNumber(neededUnits)}
                         <span className="ml-1 text-[11px] font-normal text-muted">
                           {item.unit}
@@ -683,470 +710,507 @@ function InventoryPage() {
             </IconButton>
           }
         >
-              <form onSubmit={handleSubmit} className="space-y-5">
-                <div className="flex gap-2 border-b border-line pb-5">
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-line bg-paper p-1">
+              <button
+                type="button"
+                onClick={() => switchMode('add')}
+                className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors motion-reduce:transition-none ${
+                  isAdding
+                    ? 'bg-surface text-accent shadow-xs ring-1 ring-line'
+                    : 'text-muted hover:text-ink'
+                }`}
+              >
+                Add stock
+              </button>
+              <button
+                type="button"
+                onClick={() => switchMode('remove')}
+                className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors motion-reduce:transition-none ${
+                  mode === 'remove'
+                    ? 'bg-surface text-accent shadow-xs ring-1 ring-line'
+                    : 'text-muted hover:text-ink'
+                }`}
+              >
+                Remove stock
+              </button>
+              <button
+                type="button"
+                onClick={() => switchMode('rate')}
+                className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors motion-reduce:transition-none ${
+                  isSettingRate
+                    ? 'bg-surface text-accent shadow-xs ring-1 ring-line'
+                    : 'text-muted hover:text-ink'
+                }`}
+              >
+                Usage rate
+              </button>
+            </div>
+
+            <Field
+              label="Medicine"
+              htmlFor="stock-medicine"
+              hint={
+                isSettingRate
+                  ? 'Choose a tracked medicine.'
+                  : 'Choose a tracked medicine or type a new one.'
+              }
+            >
+              {isSettingRate ? (
+                <Select
+                  id="stock-medicine"
+                  value={medicine}
+                  onChange={(event) => changeMedicine(event.target.value)}
+                  disabled={formDisabled}
+                  autoFocus
+                >
+                  {medicines.map((item) => (
+                    <option key={item.medicine} value={item.medicine}>
+                      {item.medicine}
+                      {!item.is_active ? ' (retired)' : ''}
+                    </option>
+                  ))}
+                </Select>
+              ) : (
+                <>
+                  <Input
+                    id="stock-medicine"
+                    list="stock-medicine-options"
+                    value={medicine}
+                    onChange={(event) => changeMedicine(event.target.value)}
+                    disabled={isLoadingMedicines}
+                    autoFocus
+                  />
+                  <datalist id="stock-medicine-options">
+                    {medicines.map((item) => (
+                      <option key={item.medicine} value={item.medicine} />
+                    ))}
+                  </datalist>
+                </>
+              )}
+            </Field>
+
+            {isSettingRate && (
+              <div className="rounded-xl border border-line bg-paper/70 p-4">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
-                    variant={isAdding ? 'primary' : 'secondary'}
-                    onClick={() => switchMode('add')}
-                    className="flex-1"
+                    variant="secondary"
+                    onClick={() => {
+                      setIsAddingMedicine((current) => !current)
+                      setIsConfirmingRetire(false)
+                      setMedicineFormError('')
+                    }}
+                    className="px-3 py-1.5 text-xs"
                   >
-                    Add stock
+                    {isAddingMedicine ? 'Cancel new medicine' : 'Add new medicine'}
                   </Button>
-                  <Button
-                    type="button"
-                    variant={mode === 'remove' ? 'primary' : 'secondary'}
-                    onClick={() => switchMode('remove')}
-                    className="flex-1"
-                  >
-                    Remove stock
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={isSettingRate ? 'primary' : 'secondary'}
-                    onClick={() => switchMode('rate')}
-                    className="flex-1"
-                  >
-                    Usage rate
-                  </Button>
+                  {selectedItem?.is_active && (
+                    <Button
+                      type="button"
+                      variant="danger"
+                      onClick={() => {
+                        setIsConfirmingRetire(true)
+                        setIsAddingMedicine(false)
+                        setMedicineFormError('')
+                      }}
+                      className="px-3 py-1.5 text-xs"
+                    >
+                      Retire medicine
+                    </Button>
+                  )}
                 </div>
 
-                <Field
-                  label="Medicine"
-                  htmlFor="stock-medicine"
-                  hint={
-                    isSettingRate
-                      ? 'Choose a tracked medicine.'
-                      : 'Choose a tracked medicine or type a new one.'
-                  }
-                >
-                  {isSettingRate ? (
-                    <Select
-                      id="stock-medicine"
-                      value={medicine}
-                      onChange={(event) => changeMedicine(event.target.value)}
-                      disabled={formDisabled}
-                      autoFocus
-                    >
-                      {medicines.map((item) => (
-                        <option key={item.medicine} value={item.medicine}>
-                          {item.medicine}
-                          {!item.is_active ? ' (retired)' : ''}
-                        </option>
-                      ))}
-                    </Select>
-                  ) : (
-                    <>
-                      <Input
-                        id="stock-medicine"
-                        list="stock-medicine-options"
-                        value={medicine}
-                        onChange={(event) => changeMedicine(event.target.value)}
-                        disabled={isLoadingMedicines}
-                        autoFocus
-                      />
-                      <datalist id="stock-medicine-options">
-                        {medicines.map((item) => (
-                          <option key={item.medicine} value={item.medicine} />
-                        ))}
-                      </datalist>
-                    </>
-                  )}
-                </Field>
-
-                {isSettingRate && (
-                  <div className="rounded-md border border-line bg-paper p-4">
-                    <div className="flex flex-wrap gap-2">
+                {isAddingMedicine && (
+                  <div
+                    className="mt-4 space-y-4 border-t border-line pt-4"
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault()
+                        void addNewMedicine()
+                      }
+                    }}
+                  >
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <Field label="Medicine name" htmlFor="new-medicine-name">
+                        <Input
+                          id="new-medicine-name"
+                          value={newMedicineName}
+                          onChange={(event) => {
+                            setNewMedicineName(event.target.value)
+                            setMedicineFormError('')
+                          }}
+                          disabled={isSavingMedicine}
+                          placeholder="e.g. Doxycycline"
+                          autoFocus
+                        />
+                      </Field>
+                      <Field
+                        label="Unit"
+                        htmlFor="new-medicine-unit"
+                        hint="Defaults to “units”."
+                      >
+                        <Input
+                          id="new-medicine-unit"
+                          value={newMedicineUnit}
+                          onChange={(event) => {
+                            setNewMedicineUnit(event.target.value)
+                            setMedicineFormError('')
+                          }}
+                          disabled={isSavingMedicine}
+                          placeholder="e.g. tablets"
+                        />
+                      </Field>
+                    </div>
+                    <div className="flex justify-end gap-2">
                       <Button
                         type="button"
                         variant="secondary"
                         onClick={() => {
-                          setIsAddingMedicine((current) => !current)
+                          setIsAddingMedicine(false)
+                          setNewMedicineName('')
+                          setNewMedicineUnit('')
+                          setMedicineFormError('')
+                        }}
+                        disabled={isSavingMedicine}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="button"
+                        onClick={() => void addNewMedicine()}
+                        disabled={isSavingMedicine || !newMedicineName.trim()}
+                      >
+                        {isSavingMedicine ? 'Adding…' : 'Add medicine'}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {isConfirmingRetire && selectedItem && (
+                  <div className="mt-4 rounded-xl border border-danger-line bg-danger-bg p-3.5">
+                    <p className="text-sm text-danger-ink">
+                      Retire {selectedItem.medicine}? It will be excluded from the
+                      demand plan. Stock and history are kept.
+                    </p>
+                    <div className="mt-3 flex justify-end gap-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => {
                           setIsConfirmingRetire(false)
                           setMedicineFormError('')
                         }}
+                        disabled={isRetiringMedicine}
                       >
-                        {isAddingMedicine ? 'Cancel new medicine' : 'Add new medicine'}
+                        Cancel
                       </Button>
-                      {selectedItem?.is_active && (
-                        <Button
-                          type="button"
-                          variant="danger"
-                          onClick={() => {
-                            setIsConfirmingRetire(true)
-                            setIsAddingMedicine(false)
-                            setMedicineFormError('')
-                          }}
-                        >
-                          Retire medicine
-                        </Button>
+                      <Button
+                        type="button"
+                        variant="danger"
+                        onClick={() => void retireSelectedMedicine()}
+                        disabled={isRetiringMedicine}
+                      >
+                        {isRetiringMedicine ? 'Retiring…' : 'Retire medicine'}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {medicineFormError && (
+                  <div className="mt-4">
+                    <Notice type="error">{medicineFormError}</Notice>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {isSettingRate ? (
+              <>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field
+                    label="Disease"
+                    htmlFor="rate-disease"
+                    hint="Each rate belongs to one disease."
+                  >
+                    <Select
+                      id="rate-disease"
+                      value={rateDisease}
+                      onChange={(event) => changeRateDisease(event.target.value)}
+                      disabled={formDisabled}
+                    >
+                      {DISEASES.map((disease) => (
+                        <option key={disease} value={disease}>
+                          {diseaseLabel(disease)}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+
+                  <Field
+                    label="Applies to"
+                    htmlFor="rate-applies-to"
+                    hint={APPLIES_TO_HELP[appliesTo]}
+                  >
+                    <Select
+                      id="rate-applies-to"
+                      value={appliesTo}
+                      onChange={(event) => {
+                        const next = event.target.value as AppliesTo
+                        setAppliesTo(next)
+                        setSharePercent(String(Math.round(DEFAULT_SHARES[next] * 100)))
+                      }}
+                      disabled={formDisabled}
+                    >
+                      {(Object.keys(APPLIES_TO_LABELS) as AppliesTo[]).map((group) => (
+                        <option key={group} value={group}>
+                          {APPLIES_TO_LABELS[group]}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field
+                    label="Units per case"
+                    htmlFor="rate-per-case"
+                    hint="Clear to mark as “set locally”."
+                  >
+                    <Input
+                      id="rate-per-case"
+                      type="number"
+                      min="0"
+                      step="any"
+                      inputMode="decimal"
+                      placeholder="e.g. 12"
+                      value={perCase}
+                      onChange={(event) => {
+                        setPerCase(event.target.value)
+                        setError('')
+                      }}
+                      disabled={formDisabled}
+                      className="tabular-data"
+                    />
+                  </Field>
+
+                  <Field
+                    label="Share of cases (%)"
+                    htmlFor="rate-share"
+                    hint="100 means every case."
+                  >
+                    <Input
+                      id="rate-share"
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="any"
+                      inputMode="decimal"
+                      value={sharePercent}
+                      onChange={(event) => {
+                        setSharePercent(event.target.value)
+                        setError('')
+                      }}
+                      disabled={formDisabled}
+                      className="tabular-data"
+                    />
+                  </Field>
+                </div>
+
+                <Field
+                  label="Yearly usage"
+                  htmlFor="rate-yearly-sales"
+                  hint="Total units used per year, in the medicine's own unit. Blank clears it."
+                >
+                  <Input
+                    id="rate-yearly-sales"
+                    type="number"
+                    min="0"
+                    step="1"
+                    inputMode="numeric"
+                    placeholder="e.g. 1200"
+                    value={yearlySales}
+                    onChange={(event) => {
+                      setYearlySales(event.target.value)
+                      setError('')
+                    }}
+                    disabled={formDisabled}
+                    className="tabular-data"
+                  />
+                </Field>
+
+                {selectedItem && selectedItem.rates.length > 0 && (
+                  <div className="rounded-xl border border-line bg-paper/70 px-4 py-3 text-xs text-muted">
+                    <p className="font-semibold text-ink">
+                      Current rates for {selectedItem.medicine}
+                    </p>
+                    <ul className="mt-2 space-y-1">
+                      {selectedItem.rates.map((rate) => (
+                        <li key={rate.disease}>
+                          {diseaseLabel(rate.disease)}:{' '}
+                          {rate.per_case === null
+                            ? 'set locally'
+                            : `${formatNumber(rate.per_case, 2)} ${selectedItem.unit} per case`}{' '}
+                          · {formatAppliesTo(rate)}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                {isNewMedicine && (
+                  <Field
+                    label="Unit"
+                    htmlFor="stock-unit"
+                    hint="Tablets, litres, sets, courses, blisters…"
+                  >
+                    <Input
+                      id="stock-unit"
+                      value={unit}
+                      onChange={(event) => {
+                        setUnit(event.target.value)
+                        setError('')
+                      }}
+                      disabled={formDisabled}
+                      placeholder="e.g. tablets"
+                    />
+                  </Field>
+                )}
+
+                <Field
+                  label={
+                    isAdding
+                      ? `Units received${selectedItem ? ` (${selectedItem.unit})` : ''}`
+                      : `Units to remove${selectedItem ? ` (${selectedItem.unit})` : ''}`
+                  }
+                  htmlFor="stock-quantity"
+                  hint={
+                    isAdding
+                      ? 'Enter the number of units added to stock.'
+                      : `Up to ${formatNumber(selectedItem?.quantity ?? 0)} ${selectedItem?.unit ?? 'units'} available.`
+                  }
+                  error={error}
+                  errorId="stock-quantity-error"
+                >
+                  <Input
+                    id="stock-quantity"
+                    type="number"
+                    min="1"
+                    max={isAdding ? undefined : selectedItem?.quantity}
+                    step="1"
+                    inputMode="numeric"
+                    placeholder={isAdding ? 'e.g. 50' : 'e.g. 10'}
+                    value={quantity}
+                    onChange={(event) => {
+                      setQuantity(event.target.value)
+                      setError('')
+                    }}
+                    disabled={formDisabled}
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={describedBy}
+                    className="tabular-data"
+                  />
+                </Field>
+              </>
+            )}
+
+            {isSettingRate && error && <Notice type="error">{error}</Notice>}
+
+            {!isSettingRate &&
+              isAdding &&
+              currentCover &&
+              (currentCover.neededUnits ?? 0) > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setQuantity(String(currentCover.neededUnits))}
+                  className="inline-flex items-center rounded-xl border border-accent/30 bg-accent-soft px-3.5 py-2 text-xs font-semibold text-accent transition-colors hover:bg-accent-soft/70 focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none"
+                >
+                  Use suggested {formatNumber(currentCover.neededUnits ?? 0)}{' '}
+                  {selectedItem?.unit ?? 'units'}
+                </button>
+              )}
+
+            {!isSettingRate && previewQuantity !== null && selectedItem && (
+              <dl
+                id="stock-preview"
+                className="grid grid-cols-2 divide-x divide-line rounded-xl border border-line bg-paper/70"
+              >
+                <div className="px-4 py-3">
+                  <dt className="record-label">Current stock</dt>
+                  <dd className="tabular-data mt-1 text-xl font-semibold text-ink">
+                    {formatNumber(selectedItem.quantity)}
+                    <span className="ml-1 text-xs font-normal text-muted">
+                      {selectedItem.unit}
+                    </span>
+                  </dd>
+                </div>
+                <div className="px-4 py-3">
+                  <dt className="record-label">{isAdding ? 'After receipt' : 'After issue'}</dt>
+                  <dd
+                    className={`tabular-data mt-1 text-xl font-semibold ${
+                      previewQuantity < 0 ? 'text-warn-ink' : 'text-accent'
+                    }`}
+                  >
+                    {formatNumber(previewQuantity)}
+                    <span className="ml-1 text-xs font-normal text-muted">
+                      {selectedItem.unit}
+                    </span>
+                  </dd>
+                </div>
+              </dl>
+            )}
+
+            {!isSettingRate && selectedItem && currentCover && (
+              <div id="stock-cover" className="rounded-xl border border-line bg-surface p-4">
+                <p className="record-label">Cover outlook · demand plan</p>
+                <div className="mt-3 grid gap-4 sm:grid-cols-2 sm:divide-x sm:divide-line">
+                  <div>
+                    <p className="text-xs text-muted">Now</p>
+                    <div className="mt-2">
+                      <CoverStatus info={currentCover} compact />
+                    </div>
+                  </div>
+                  <div className="sm:pl-4">
+                    <p className="text-xs text-muted">After</p>
+                    <div className="mt-2">
+                      {afterCover ? (
+                        <CoverStatus info={afterCover} compact />
+                      ) : (
+                        <span className="text-xs text-muted">Enter a quantity</span>
                       )}
                     </div>
-
-                    {isAddingMedicine && (
-                      <div
-                        className="mt-4 space-y-4"
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter') {
-                            event.preventDefault()
-                            void addNewMedicine()
-                          }
-                        }}
-                      >
-                        <div className="grid gap-4 sm:grid-cols-2">
-                          <Field label="Medicine name" htmlFor="new-medicine-name">
-                            <Input
-                              id="new-medicine-name"
-                              value={newMedicineName}
-                              onChange={(event) => {
-                                setNewMedicineName(event.target.value)
-                                setMedicineFormError('')
-                              }}
-                              disabled={isSavingMedicine}
-                              placeholder="e.g. Doxycycline"
-                              autoFocus
-                            />
-                          </Field>
-                          <Field
-                            label="Unit"
-                            htmlFor="new-medicine-unit"
-                            hint="Defaults to “units”."
-                          >
-                            <Input
-                              id="new-medicine-unit"
-                              value={newMedicineUnit}
-                              onChange={(event) => {
-                                setNewMedicineUnit(event.target.value)
-                                setMedicineFormError('')
-                              }}
-                              disabled={isSavingMedicine}
-                              placeholder="e.g. tablets"
-                            />
-                          </Field>
-                        </div>
-                        <div className="flex justify-end gap-2">
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={() => {
-                              setIsAddingMedicine(false)
-                              setNewMedicineName('')
-                              setNewMedicineUnit('')
-                              setMedicineFormError('')
-                            }}
-                            disabled={isSavingMedicine}
-                          >
-                            Cancel
-                          </Button>
-                          <Button
-                            type="button"
-                            onClick={() => void addNewMedicine()}
-                            disabled={isSavingMedicine || !newMedicineName.trim()}
-                          >
-                            {isSavingMedicine ? 'Adding…' : 'Add medicine'}
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-
-                    {isConfirmingRetire && selectedItem && (
-                      <div className="mt-4 rounded-md border border-danger-line bg-danger-bg p-3">
-                        <p className="text-sm text-danger-ink">
-                          Retire {selectedItem.medicine}? It will be excluded from the
-                          demand plan. Stock and history are kept.
-                        </p>
-                        <div className="mt-3 flex justify-end gap-2">
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={() => {
-                              setIsConfirmingRetire(false)
-                              setMedicineFormError('')
-                            }}
-                            disabled={isRetiringMedicine}
-                          >
-                            Cancel
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="danger"
-                            onClick={() => void retireSelectedMedicine()}
-                            disabled={isRetiringMedicine}
-                          >
-                            {isRetiringMedicine ? 'Retiring…' : 'Retire medicine'}
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-
-                    {medicineFormError && (
-                      <div className="mt-4">
-                        <Notice type="error">{medicineFormError}</Notice>
-                      </div>
-                    )}
                   </div>
-                )}
+                </div>
+                <p className="mt-3 text-[11px] text-muted">
+                  {currentCover.level === 'unknown'
+                    ? currentCover.reason ?? 'Set a per-case rate to estimate cover'
+                    : 'Basis: 30-day demand plan'}
+                </p>
+              </div>
+            )}
 
-                {isSettingRate ? (
-                  <>
-                    <Field
-                      label="Disease"
-                      htmlFor="rate-disease"
-                      hint="Each rate belongs to one disease."
-                    >
-                      <Select
-                        id="rate-disease"
-                        value={rateDisease}
-                        onChange={(event) => changeRateDisease(event.target.value)}
-                        disabled={formDisabled}
-                      >
-                        {DISEASES.map((disease) => (
-                          <option key={disease} value={disease}>
-                            {diseaseLabel(disease)}
-                          </option>
-                        ))}
-                      </Select>
-                    </Field>
-
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <Field
-                        label="Units per case"
-                        htmlFor="rate-per-case"
-                        hint="Prefilled with a demo value; clear it to set locally."
-                      >
-                        <Input
-                          id="rate-per-case"
-                          type="number"
-                          min="0"
-                          step="any"
-                          inputMode="decimal"
-                          placeholder="e.g. 12"
-                          value={perCase}
-                          onChange={(event) => {
-                            setPerCase(event.target.value)
-                            setError('')
-                          }}
-                          disabled={formDisabled}
-                          className="tabular-data"
-                        />
-                      </Field>
-
-                      <Field
-                        label="Share of cases (%)"
-                        htmlFor="rate-share"
-                        hint="100 means every case. Use less if only some cases need it."
-                      >
-                        <Input
-                          id="rate-share"
-                          type="number"
-                          min="0"
-                          max="100"
-                          step="any"
-                          inputMode="decimal"
-                          value={sharePercent}
-                          onChange={(event) => {
-                            setSharePercent(event.target.value)
-                            setError('')
-                          }}
-                          disabled={formDisabled}
-                          className="tabular-data"
-                        />
-                      </Field>
-
-                      <Field
-                        label="Yearly usage"
-                        htmlFor="rate-yearly-sales"
-                        hint="Total units used per year, in the medicine's own unit. Blank clears it."
-                      >
-                        <Input
-                          id="rate-yearly-sales"
-                          type="number"
-                          min="0"
-                          step="any"
-                          inputMode="decimal"
-                          placeholder="e.g. 1200"
-                          value={yearlySales}
-                          onChange={(event) => {
-                            const v = event.target.value
-                            setYearlySales(v === '' ? '' : v)
-                            setError('')
-                          }}
-                          disabled={formDisabled}
-                          className="tabular-data"
-                        />
-                      </Field>
-                    </div>
-
-                    {selectedItem && selectedItem.rates.length > 0 && (
-                      <div className="rounded-md border border-line bg-paper px-4 py-3 text-xs text-muted">
-                        <p className="font-medium text-ink">
-                          Current rates for {selectedItem.medicine}
-                        </p>
-                        <ul className="mt-2 space-y-1">
-                          {selectedItem.rates.map((rate) => (
-                            <li key={rate.disease}>
-                              {diseaseLabel(rate.disease)}:{' '}
-                              {rate.per_case === null
-                                ? 'set locally'
-                                : `${formatNumber(rate.per_case, 2)} ${selectedItem.unit} per case`}{' '}
-                              · {formatAppliesTo(rate)}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    {isNewMedicine && (
-                      <Field
-                        label="Unit"
-                        htmlFor="stock-unit"
-                        hint="Tablets, litres, sets, courses, blisters…"
-                      >
-                        <Input
-                          id="stock-unit"
-                          value={unit}
-                          onChange={(event) => {
-                            setUnit(event.target.value)
-                            setError('')
-                          }}
-                          disabled={formDisabled}
-                          placeholder="e.g. tablets"
-                        />
-                      </Field>
-                    )}
-
-                    <Field
-                      label={
-                        isAdding
-                          ? `Units received${selectedItem ? ` (${selectedItem.unit})` : ''}`
-                          : `Units to remove${selectedItem ? ` (${selectedItem.unit})` : ''}`
-                      }
-                      htmlFor="stock-quantity"
-                      hint={
-                        isAdding
-                          ? 'Enter the number of units added to stock.'
-                          : `Up to ${formatNumber(selectedItem?.quantity ?? 0)} ${selectedItem?.unit ?? 'units'} available.`
-                      }
-                      error={error}
-                      errorId="stock-quantity-error"
-                    >
-                      <Input
-                        id="stock-quantity"
-                        type="number"
-                        min="1"
-                        max={isAdding ? undefined : selectedItem?.quantity}
-                        step="1"
-                        inputMode="numeric"
-                        placeholder={isAdding ? 'e.g. 50' : 'e.g. 10'}
-                        value={quantity}
-                        onChange={(event) => {
-                          setQuantity(event.target.value)
-                          setError('')
-                        }}
-                        disabled={formDisabled}
-                        aria-invalid={Boolean(error)}
-                        aria-describedby={describedBy}
-                        className="tabular-data"
-                      />
-                    </Field>
-                  </>
-                )}
-
-                {isSettingRate && error && <Notice type="error">{error}</Notice>}
-
-                {!isSettingRate &&
-                  isAdding &&
-                  currentCover &&
-                  (currentCover.neededUnits ?? 0) > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setQuantity(String(currentCover.neededUnits))}
-                      className="inline-flex items-center rounded-md border border-accent/30 bg-accent-soft px-3 py-2 text-xs font-medium text-accent transition-colors hover:bg-accent-soft/70 focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none"
-                    >
-                      Use suggested {formatNumber(currentCover.neededUnits ?? 0)}{' '}
-                      {selectedItem?.unit ?? 'units'}
-                    </button>
-                  )}
-
-                {!isSettingRate && previewQuantity !== null && selectedItem && (
-                  <dl
-                    id="stock-preview"
-                    className="grid grid-cols-2 divide-x divide-line rounded-md border border-line bg-paper"
-                  >
-                    <div className="px-4 py-3">
-                      <dt className="record-label">Current stock</dt>
-                      <dd className="tabular-data mt-1 text-xl font-semibold text-ink">
-                        {formatNumber(selectedItem.quantity)}
-                        <span className="ml-1 text-xs font-normal text-muted">
-                          {selectedItem.unit}
-                        </span>
-                      </dd>
-                    </div>
-                    <div className="px-4 py-3">
-                      <dt className="record-label">{isAdding ? 'After receipt' : 'After issue'}</dt>
-                      <dd
-                        className={`tabular-data mt-1 text-xl font-semibold ${previewQuantity < 0 ? 'text-signal-low' : 'text-accent'}`}
-                      >
-                        {formatNumber(previewQuantity)}
-                        <span className="ml-1 text-xs font-normal text-muted">
-                          {selectedItem.unit}
-                        </span>
-                      </dd>
-                    </div>
-                  </dl>
-                )}
-
-                {!isSettingRate && selectedItem && currentCover && (
-                  <div id="stock-cover" className="rounded-md border border-line bg-surface p-4">
-                    <p className="record-label">Cover outlook · demand plan</p>
-                    <div className="mt-3 grid gap-4 sm:grid-cols-2 sm:divide-x sm:divide-line">
-                      <div>
-                        <p className="text-xs text-muted">Now</p>
-                        <div className="mt-2">
-                          <CoverStatus info={currentCover} compact />
-                        </div>
-                      </div>
-                      <div>
-                        <p className="text-xs text-muted">After</p>
-                        <div className="mt-2">
-                          {afterCover ? (
-                            <CoverStatus info={afterCover} compact />
-                          ) : (
-                            <span className="text-xs text-muted">Enter a quantity</span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                    <p className="mt-3 text-[11px] text-muted">
-                      {currentCover.level === 'unknown'
-                        ? currentCover.reason ?? 'Set a per-case rate to estimate cover'
-                        : 'Basis: 30-day demand plan'}
-                    </p>
-                  </div>
-                )}
-
-                <Button
-                  type="submit"
-                  className="w-full"
-                  disabled={isSubmitting || formDisabled}
-                >
-                  {isSubmitting
-                    ? isSettingRate
-                      ? 'Saving…'
-                      : isAdding
-                        ? 'Adding…'
-                        : 'Removing…'
-                    : isSettingRate
-                      ? 'Save usage rate'
-                      : isAdding
-                        ? 'Add to stock'
-                        : 'Remove from stock'}
-                </Button>
-              </form>
-          </Panel>
-        </Modal>
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={isSubmitting || formDisabled}
+            >
+              {isSubmitting
+                ? isSettingRate
+                  ? 'Saving…'
+                  : isAdding
+                    ? 'Adding…'
+                    : 'Removing…'
+                : isSettingRate
+                  ? 'Save usage rate'
+                  : isAdding
+                    ? 'Add to stock'
+                    : 'Remove from stock'}
+            </Button>
+          </form>
+        </Panel>
+      </Modal>
     </section>
   )
 }

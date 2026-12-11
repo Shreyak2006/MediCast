@@ -10,8 +10,8 @@ import {
   Input,
   Notice,
   PageHeader,
-  PencilIcon,
   Panel,
+  PencilIcon,
   RefreshIcon,
   SearchInput,
   StatusBadge,
@@ -45,9 +45,9 @@ function sectionTone(
 
 function HistoryMetric({ label, value, note }: { label: string; value: string; note: string }) {
   return (
-    <div className="px-4 py-4 sm:px-5">
+    <div className="rounded-xl border border-line bg-paper/70 px-4 py-4 sm:px-5">
       <p className="record-label">{label}</p>
-      <p className="tabular-data mt-2 text-2xl font-semibold tracking-tight text-ink">{value}</p>
+      <p className="tabular-data mt-1.5 text-2xl font-semibold tracking-tight text-ink">{value}</p>
       <p className="mt-1 text-xs text-muted">{note}</p>
     </div>
   )
@@ -165,8 +165,8 @@ function ProfilePage() {
       <PageHeader
         kicker="Account"
         title="Profile"
-        description="Your account details and a record of the changes you have made."
-        actions={<StatusBadge tone="neutral">{role ?? 'No role'}</StatusBadge>}
+        description="Your account record and an audit timeline of updates you have made."
+        actions={<StatusBadge tone="accent">{role ?? 'No role'}</StatusBadge>}
       />
 
       <Panel
@@ -227,15 +227,18 @@ function ProfilePage() {
                 <Notice type={profileStatus.type}>{profileStatus.message}</Notice>
               </div>
             )}
-            <dl className="divide-y divide-line">
+            <dl className="grid gap-4 sm:grid-cols-2">
               {profileRows.map((row) => (
                 <div
                   key={row.label}
-                  className="grid gap-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4"
+                  className="rounded-xl border border-line bg-paper/70 px-4 py-3.5"
                 >
                   <dt className="record-label">{row.label}</dt>
                   <dd
-                    className={`text-sm font-medium text-ink ${row.mono ? 'tabular-data font-mono' : ''}`}
+                    className={`mt-1 truncate text-sm font-semibold text-ink ${
+                      row.mono ? 'tabular-data' : ''
+                    }`}
+                    title={row.value}
                   >
                     {row.value}
                   </dd>
@@ -276,7 +279,7 @@ function ProfilePage() {
           <p className="text-sm text-muted">Update history is unavailable right now.</p>
         ) : (
           <div className="space-y-6">
-            <div className="divide-y divide-line rounded-md border border-line bg-paper sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <div className="grid gap-3 sm:grid-cols-3">
               <HistoryMetric
                 label="Updates recorded"
                 value={formatNumber(logs.totalUpdates)}
@@ -303,10 +306,10 @@ function ProfilePage() {
                   {logs.bySection.map((section) => (
                     <div
                       key={section.section}
-                      className="rounded-md border border-line bg-surface px-4 py-3"
+                      className="rounded-xl border border-line bg-surface px-4 py-3.5"
                     >
-                      <p className="text-xs font-medium text-ink">{sectionLabel(section.section)}</p>
-                      <p className="tabular-data mt-2 text-xl font-semibold text-ink">
+                      <p className="text-xs font-semibold text-ink">{sectionLabel(section.section)}</p>
+                      <p className="tabular-data mt-1.5 text-xl font-semibold text-ink">
                         {formatNumber(section.updates)}
                         <span className="ml-1 text-xs font-normal text-muted">updates</span>
                       </p>
@@ -326,22 +329,22 @@ function ProfilePage() {
               </div>
 
               {logs.entries.length === 0 ? (
-                <div className="rounded-md border border-dashed border-line bg-paper px-5 py-10 text-center">
+                <div className="rounded-xl border border-dashed border-line bg-paper/70 px-5 py-10 text-center">
                   <p className="text-sm font-medium text-ink">No updates recorded yet.</p>
                   <p className="mt-1 text-xs text-muted">
                     Saving changes to your profile or organization will appear here.
                   </p>
                 </div>
               ) : visibleEntries.length === 0 ? (
-                <p className="rounded-md border border-dashed border-line bg-paper px-5 py-8 text-center text-sm text-muted">
+                <p className="rounded-xl border border-dashed border-line bg-paper/70 px-5 py-8 text-center text-sm text-muted">
                   No updates match “{logQuery}”.
                 </p>
               ) : (
-                <ol className="divide-y divide-line rounded-md border border-line bg-surface">
+                <ol className="divide-y divide-line rounded-xl border border-line bg-surface">
                   {visibleEntries.map((entry) => (
                     <li
                       key={entry.id}
-                      className="grid gap-3 px-4 py-4 first:pt-4 last:pb-4 sm:grid-cols-[9.5rem_minmax(0,1fr)_auto] sm:items-start"
+                      className="grid gap-3 px-4 py-4 sm:grid-cols-[10.5rem_minmax(0,1fr)_auto] sm:items-start"
                     >
                       <div>
                         <StatusBadge tone={sectionTone(entry.section)}>
@@ -352,7 +355,7 @@ function ProfilePage() {
                         </p>
                       </div>
                       <div className="min-w-0">
-                        <p className="text-sm font-medium text-ink">{entry.summary}</p>
+                        <p className="text-sm font-semibold text-ink">{entry.summary}</p>
                         <p className="mt-1 text-xs text-muted">
                           {entry.subjectLabel
                             ? `Record: ${entry.subjectLabel}`
@@ -363,7 +366,7 @@ function ProfilePage() {
                             {entry.changedFields.map((field) => (
                               <span
                                 key={field}
-                                className="rounded border border-line bg-paper px-2 py-0.5 text-[11px] text-muted"
+                                className="rounded-md border border-line bg-paper px-2 py-0.5 text-[11px] text-muted"
                               >
                                 {field}
                               </span>

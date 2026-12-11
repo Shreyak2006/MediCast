@@ -6,6 +6,27 @@ import type {
   SelectHTMLAttributes,
 } from 'react'
 
+export function BrandMark({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
+  const dims =
+    size === 'sm' ? 'h-8 w-8 rounded-lg' : size === 'lg' ? 'h-11 w-11 rounded-xl' : 'h-9 w-9 rounded-xl'
+  const iconDims = size === 'sm' ? 'h-4 w-4' : size === 'lg' ? 'h-5 w-5' : 'h-4.5 w-4.5'
+
+  return (
+    <span
+      className={`relative inline-flex shrink-0 items-center justify-center bg-accent text-white shadow-sm dark:text-canvas ${dims}`}
+      aria-hidden="true"
+    >
+      <svg viewBox="0 0 24 24" fill="none" className={iconDims}>
+        <path
+          d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6V4Z"
+          fill="currentColor"
+          opacity="0.95"
+        />
+      </svg>
+    </span>
+  )
+}
+
 type PageHeaderProps = {
   title: string
   description: string
@@ -15,18 +36,18 @@ type PageHeaderProps = {
 
 export function PageHeader({ title, description, kicker, actions }: PageHeaderProps) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
-      <div className="max-w-2xl">
+    <header className="flex flex-col gap-4 border-b border-line pb-5 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+      <div className="min-w-0 max-w-2xl">
         {kicker && (
-          <p className="mb-2 flex items-center gap-2 text-xs font-medium text-accent">
-            <span className="h-px w-5 bg-accent" aria-hidden="true" />
+          <p className="mb-1.5 inline-flex items-center gap-2 text-xs font-semibold text-accent">
+            <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
             {kicker}
           </p>
         )}
-        <h1 className="text-3xl font-semibold tracking-tight text-ink">{title}</h1>
-        <p className="mt-2 text-sm leading-6 text-muted">{description}</p>
+        <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{title}</h1>
+        <p className="mt-1.5 text-sm leading-6 text-muted">{description}</p>
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2.5">{actions}</div>}
     </header>
   )
 }
@@ -37,21 +58,33 @@ type PanelProps = {
   description?: string
   actions?: ReactNode
   children: ReactNode
+  className?: string
+  noPadding?: boolean
 }
 
-export function Panel({ title, titleId, description, actions, children }: PanelProps) {
+export function Panel({
+  title,
+  titleId,
+  description,
+  actions,
+  children,
+  className = '',
+  noPadding = false,
+}: PanelProps) {
   return (
-    <section className="rounded-md border border-line bg-surface shadow-panel">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
-        <div>
-          <h2 id={titleId} className="text-base font-semibold text-ink">
+    <section
+      className={`rounded-2xl border border-line bg-surface shadow-panel ${className}`}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
+        <div className="min-w-0">
+          <h2 id={titleId} className="text-base font-semibold tracking-tight text-ink">
             {title}
           </h2>
-          {description && <p className="mt-1 text-xs text-muted">{description}</p>}
+          {description && <p className="mt-1 text-xs leading-5 text-muted">{description}</p>}
         </div>
-        {actions}
+        {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
       </div>
-      <div className="p-5">{children}</div>
+      <div className={noPadding ? '' : 'p-5 sm:p-6'}>{children}</div>
     </section>
   )
 }
@@ -73,7 +106,7 @@ export function Field({ label, htmlFor, hint, error, errorId, children }: FieldP
       </label>
       {children}
       {error ? (
-        <p id={errorId} className="mt-1.5 text-xs text-danger-ink" role="alert">
+        <p id={errorId} className="mt-1.5 text-xs font-medium text-danger-ink" role="alert">
           {error}
         </p>
       ) : hint ? (
@@ -127,9 +160,9 @@ export function Toast({ message, onDismiss }: { message: string; onDismiss: () =
       aria-live="polite"
       className="fixed inset-x-4 bottom-4 z-50 sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-96"
     >
-      <div className="flex items-start gap-3 rounded-lg border border-success-line bg-success-bg px-4 py-3 shadow-panel">
+      <div className="flex items-start gap-3 rounded-xl border border-success-line bg-success-bg px-4 py-3.5 shadow-elevated">
         <span
-          className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-success-ink/10 text-success-ink"
+          className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-success-ink/15 text-success-ink"
           aria-hidden="true"
         >
           <svg
@@ -142,12 +175,12 @@ export function Toast({ message, onDismiss }: { message: string; onDismiss: () =
             <path strokeLinecap="round" strokeLinejoin="round" d="m4 10.5 4 4 8-9" />
           </svg>
         </span>
-        <p className="min-w-0 flex-1 text-sm leading-5 text-success-ink">{message}</p>
+        <p className="min-w-0 flex-1 text-sm font-medium leading-5 text-success-ink">{message}</p>
         <button
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss notification"
-          className="-mr-1 -mt-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-success-ink/80 transition-colors hover:bg-success-ink/10 hover:text-success-ink focus:ring-2 focus:ring-success-ink/30 focus:outline-none motion-reduce:transition-none"
+          className="-mr-1 -mt-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-success-ink/80 transition-colors hover:bg-success-ink/10 hover:text-success-ink focus:ring-2 focus:ring-success-ink/30 focus:outline-none motion-reduce:transition-none"
         >
           <CloseIcon className="h-3.5 w-3.5" />
         </button>
@@ -161,20 +194,22 @@ export function StatusBadge({
   tone = 'neutral',
 }: {
   children: ReactNode
-  tone?: 'neutral' | 'positive' | 'warning' | 'danger'
+  tone?: 'neutral' | 'positive' | 'warning' | 'danger' | 'accent'
 }) {
   const toneClass =
     tone === 'positive'
       ? 'bg-success-bg text-success-ink ring-success-line'
       : tone === 'warning'
-        ? 'bg-warn-bg text-signal-low ring-signal-low/30'
+        ? 'bg-warn-bg text-warn-ink ring-warn-line'
         : tone === 'danger'
           ? 'bg-danger-bg text-danger-ink ring-danger-line'
-          : 'bg-paper text-ink ring-line'
+          : tone === 'accent'
+            ? 'bg-accent-soft text-accent ring-accent/20'
+            : 'bg-paper text-ink ring-line'
 
   return (
     <span
-      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ring-inset ${toneClass}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium capitalize ring-1 ring-inset ${toneClass}`}
     >
       {children}
     </span>
@@ -326,21 +361,21 @@ export function SearchInput({
       <label htmlFor={id} className="sr-only">
         {label}
       </label>
-      <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+      <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
       <input
         id={id}
         type="search"
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        className="input-control pl-9 pr-9"
+        className="input-control pl-10 pr-9"
       />
       {value && (
         <button
           type="button"
           aria-label={`Clear ${label.toLowerCase()}`}
           onClick={() => onChange('')}
-          className="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-muted transition-colors hover:bg-paper hover:text-ink focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none"
+          className="absolute right-2 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-muted transition-colors hover:bg-paper hover:text-ink focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none"
         >
           <CloseIcon className="h-3.5 w-3.5" />
         </button>
@@ -365,14 +400,14 @@ export function IconButton({
   const toneClass =
     tone === 'danger'
       ? 'text-danger-ink hover:border-danger-line hover:bg-danger-bg hover:text-danger-ink'
-      : 'text-muted hover:border-accent hover:text-accent'
+      : 'text-muted hover:border-accent/50 hover:bg-paper hover:text-accent'
 
   return (
     <button
       type="button"
       aria-label={label}
       title={label}
-      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line bg-surface transition-colors focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none ${toneClass} ${className}`}
+      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface transition-colors focus:ring-2 focus:ring-accent/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none ${toneClass} ${className}`}
       {...props}
     >
       {children}

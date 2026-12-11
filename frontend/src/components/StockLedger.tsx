@@ -21,11 +21,11 @@ function Serves({ item }: { item: InventoryItem }) {
   }
 
   return (
-    <div className="flex flex-wrap gap-1">
+    <div className="flex flex-wrap gap-1.5">
       {item.rates.map((rate) => (
         <span
           key={rate.disease}
-          className="inline-flex rounded-full bg-accent-soft/60 px-2 py-0.5 text-[11px] font-medium text-accent ring-1 ring-inset ring-accent/15"
+          className="inline-flex items-center rounded-md bg-accent-soft/80 px-2 py-0.5 text-[11px] font-medium text-accent ring-1 ring-inset ring-accent/15"
         >
           {diseaseLabel(rate.disease)}
         </span>
@@ -36,7 +36,7 @@ function Serves({ item }: { item: InventoryItem }) {
 
 function InactiveBadge() {
   return (
-    <span className="inline-flex rounded-full bg-warn-bg px-2 py-0.5 text-[11px] font-medium text-signal-low ring-1 ring-inset ring-signal-low/30">
+    <span className="inline-flex rounded-full bg-warn-bg px-2 py-0.5 text-[11px] font-medium text-warn-ink ring-1 ring-inset ring-warn-line">
       Retired
     </span>
   )
@@ -45,7 +45,7 @@ function InactiveBadge() {
 function rowClasses(setRate: (() => void) | undefined) {
   return `transition-colors motion-reduce:transition-none ${
     setRate
-      ? 'cursor-pointer hover:bg-paper focus-visible:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/30'
+      ? 'cursor-pointer hover:bg-paper/80 focus-visible:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/30'
       : ''
   }`
 }
@@ -70,7 +70,7 @@ function StockLedger({
 }: StockLedgerProps) {
   if (items.length === 0) {
     return (
-      <div className="rounded-md border border-dashed border-line bg-paper px-5 py-10 text-center">
+      <div className="rounded-xl border border-dashed border-line bg-paper/70 px-5 py-10 text-center">
         <p className="text-sm font-medium text-ink">{emptyMessage}</p>
         <p className="mt-1 text-xs text-muted">
           {onSetRate ? 'Use Add stock to create the first record.' : 'No records to display.'}
@@ -81,7 +81,7 @@ function StockLedger({
 
   return (
     <>
-      <div className="hidden overflow-hidden rounded-md border border-line bg-surface sm:block">
+      <div className="hidden overflow-hidden rounded-xl border border-line bg-surface sm:block">
         <div className="overflow-x-auto">
           <table className="data-table">
             <thead>
@@ -111,13 +111,13 @@ function StockLedger({
                   >
                     <td>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium text-ink">{item.medicine}</span>
+                        <span className="font-semibold text-ink">{item.medicine}</span>
                         {!item.is_active && <InactiveBadge />}
                       </div>
                     </td>
-                    <td className="tabular-data text-right font-medium text-ink">
+                    <td className="tabular-data text-right font-semibold text-ink">
                       {formatNumber(item.quantity)}
-                      <span className="ml-1 text-xs font-normal text-muted">
+                      <span className="ml-1.5 text-xs font-normal text-muted">
                         {item.unit}
                       </span>
                     </td>
@@ -130,6 +130,7 @@ function StockLedger({
                           <CoverStatus
                             info={coverByMedicine[item.medicine]!}
                             compact
+                            showBar
                           />
                         ) : (
                           <span className="text-xs text-muted">
@@ -146,7 +147,7 @@ function StockLedger({
         </div>
       </div>
 
-      <ul className="divide-y divide-line rounded-md border border-line bg-surface sm:hidden">
+      <ul className="divide-y divide-line rounded-xl border border-line bg-surface sm:hidden">
         {items.map((item) => {
           const setRate =
             onSetRate && item.is_active
@@ -163,21 +164,21 @@ function StockLedger({
             >
               <div className="flex items-baseline justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium text-ink">{item.medicine}</span>
+                  <span className="font-semibold text-ink">{item.medicine}</span>
                   {!item.is_active && <InactiveBadge />}
                 </div>
-                <span className="tabular-data text-sm font-medium text-ink">
+                <span className="tabular-data text-sm font-semibold text-ink">
                   {formatNumber(item.quantity)}
                   <span className="ml-1 text-xs font-normal text-muted">{item.unit}</span>
                 </span>
               </div>
-              <div className="mt-3">
+              <div className="mt-2.5">
                 <Serves item={item} />
               </div>
               {showCoverage && (
                 <div className="mt-3 border-t border-line/60 pt-3">
                   {coverByMedicine?.[item.medicine] ? (
-                    <CoverStatus info={coverByMedicine[item.medicine]!} compact />
+                    <CoverStatus info={coverByMedicine[item.medicine]!} compact showBar />
                   ) : (
                     <span className="text-xs text-muted">
                       {item.is_active ? 'No demand rate' : 'Retired item'}

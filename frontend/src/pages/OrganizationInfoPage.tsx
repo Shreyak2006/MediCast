@@ -3,12 +3,14 @@ import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Button,
+  CloseIcon,
   Field,
   IconButton,
   Input,
   Notice,
   PageHeader,
   Panel,
+  PencilIcon,
   Select,
   StatusBadge,
 } from '../components/ui'
@@ -19,40 +21,6 @@ import { DISTRICTS } from '../data/districts'
 const PINCODE_PATTERN = /^[1-9][0-9]{5}$/
 
 type Status = { type: 'success' | 'error'; message: string }
-
-function PencilIcon() {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      className="h-4 w-4"
-      aria-hidden="true"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="m13.2 3.8 3 3M4 16l.9-3.6L13.9 4a1.4 1.4 0 0 1 2 0l.1.1a1.4 1.4 0 0 1 0 2L7 14.5 3.4 15.5 4 16Z"
-      />
-    </svg>
-  )
-}
-
-function CloseIcon() {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      className="h-4 w-4"
-      aria-hidden="true"
-    >
-      <path strokeLinecap="round" d="m5 5 10 10M15 5 5 15" />
-    </svg>
-  )
-}
 
 function OrganizationInfoPage() {
   const { organization, role, members, leaveOrganization, updateOrganization } = useAuth()
@@ -68,6 +36,7 @@ function OrganizationInfoPage() {
   )
   const [status, setStatus] = useState<Status | null>(null)
   const [isSaving, setIsSaving] = useState(false)
+  const [copied, setCopied] = useState(false)
 
   const districts = state ? (DISTRICTS[state] ?? []) : []
 
@@ -94,6 +63,17 @@ function OrganizationInfoPage() {
   function handleStateChange(value: string) {
     setState(value)
     setDistrict('')
+  }
+
+  async function copyCode() {
+    if (!organization?.code) return
+    try {
+      await navigator.clipboard.writeText(organization.code)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2500)
+    } catch {
+      // Ignore clipboard failure.
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -154,15 +134,30 @@ function OrganizationInfoPage() {
       <PageHeader
         kicker="Workspace"
         title="Organization"
-        description="The record for your hospital workspace and the people who can access it."
+        description="The facility record for your hospital workspace and the colleagues who can access it."
         actions={
-          role === 'member' ? (
-            <Button variant="danger" onClick={handleLeave}>
-              Leave organization
-            </Button>
-          ) : (
-            <StatusBadge tone="neutral">{members.length} members</StatusBadge>
-          )
+          <div className="flex flex-wrap items-center gap-2">
+            {organization?.code && (
+              <button
+                type="button"
+                onClick={copyCode}
+                className="tabular-data inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-accent transition-colors hover:border-accent/40 hover:bg-paper"
+                title="Copy workspace code"
+              >
+                <span>{organization.code}</span>
+                <span className="text-[11px] font-medium text-muted">
+                  {copied ? 'Copied' : 'Copy'}
+                </span>
+              </button>
+            )}
+            {role === 'member' ? (
+              <Button variant="danger" onClick={handleLeave}>
+                Leave organization
+              </Button>
+            ) : (
+              <StatusBadge tone="accent">{members.length} members</StatusBadge>
+            )}
+          </div>
         }
       />
 
@@ -173,7 +168,7 @@ function OrganizationInfoPage() {
         description={
           isEditing
             ? 'Changes apply to everyone in this workspace.'
-            : 'Core details for this workspace.'
+            : 'Core details and regional forecast context for this facility.'
         }
         actions={
           role === 'admin' ? (
@@ -206,7 +201,7 @@ function OrganizationInfoPage() {
                 <Input
                   id="org-code"
                   value={organization?.code ?? ''}
-                  className="cursor-not-allowed bg-paper font-mono tracking-widest text-muted"
+                  className="tabular-data cursor-not-allowed bg-paper tracking-widest text-muted"
                   readOnly
                   disabled
                 />
@@ -255,7 +250,7 @@ function OrganizationInfoPage() {
                   maxLength={6}
                   value={pincode}
                   onChange={(event) => setPincode(event.target.value.replace(/\D/g, ''))}
-                  className="font-mono"
+                  className="tabular-data"
                   required
                 />
               </Field>
@@ -284,15 +279,18 @@ function OrganizationInfoPage() {
             </div>
           </form>
         ) : (
-          <dl className="divide-y divide-line">
+          <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {recordRows.map((row) => (
               <div
                 key={row.label}
-                className="grid gap-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-4"
+                className="rounded-xl border border-line bg-paper/70 px-4 py-3.5"
               >
                 <dt className="record-label">{row.label}</dt>
                 <dd
-                  className={`text-sm font-medium text-ink ${row.mono ? 'tabular-data font-mono tracking-wide' : ''}`}
+                  className={`mt-1 truncate text-sm font-semibold text-ink ${
+                    row.mono ? 'tabular-data tracking-wide' : ''
+                  }`}
+                  title={row.value}
                 >
                   {row.value}
                 </dd>
@@ -304,10 +302,11 @@ function OrganizationInfoPage() {
 
       <Panel
         title="Members"
-        description="Admins can edit member details and roles from the admin panel."
+        description="Admins can edit member details and roles from the Admin view."
+        noPadding
       >
         {members.length === 0 ? (
-          <p className="text-sm text-muted">No members in this organization.</p>
+          <p className="p-6 text-sm text-muted">No members in this organization.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="data-table">
@@ -321,7 +320,7 @@ function OrganizationInfoPage() {
               <tbody>
                 {members.map((member) => (
                   <tr key={member.id}>
-                    <td className="font-medium text-ink">{member.name}</td>
+                    <td className="font-semibold text-ink">{member.name}</td>
                     <td className="text-muted">{member.email}</td>
                     <td>
                       <StatusBadge tone={member.role === 'admin' ? 'positive' : 'neutral'}>

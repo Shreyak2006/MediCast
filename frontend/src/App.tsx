@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
-import NavBar from './components/NavBar'
+import WorkspaceShell from './components/NavBar'
+import { BrandMark } from './components/ui'
 import { useAuth } from './context/useAuth'
 import AdminPage from './pages/AdminPage'
 import CalculatorPage from './pages/CalculatorPage'
@@ -17,17 +18,17 @@ import SignupPage from './pages/SignupPage'
 function LoadingScreen() {
   return (
     <div
-      className="flex min-h-screen items-center justify-center px-6"
+      className="flex min-h-screen items-center justify-center bg-canvas px-6"
       role="status"
       aria-live="polite"
     >
-      <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 animate-pulse items-center justify-center rounded-md bg-accent text-sm font-bold text-canvas motion-reduce:animate-none">
-          M
+      <div className="flex items-center gap-3.5 rounded-2xl border border-line bg-surface px-5 py-4 shadow-panel">
+        <span className="animate-pulse motion-reduce:animate-none">
+          <BrandMark size="md" />
         </span>
         <div>
-          <p className="text-sm font-medium text-ink">Loading your workspace</p>
-          <p className="mt-0.5 text-xs text-muted">Checking your sign-in…</p>
+          <p className="text-sm font-semibold text-ink">Loading your workspace</p>
+          <p className="mt-0.5 text-xs text-muted">Verifying session and facility access…</p>
         </div>
       </div>
     </div>
@@ -60,22 +61,17 @@ function RequireAuth() {
 
 function AuthLayout() {
   return (
-    <div className="min-h-screen">
+    <>
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-canvas focus:outline-none"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white focus:outline-none"
       >
         Skip to content
       </a>
-      <NavBar />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="mx-auto w-full max-w-6xl px-4 py-8 outline-none sm:px-6 sm:py-10"
-      >
+      <WorkspaceShell>
         <Outlet />
-      </main>
-    </div>
+      </WorkspaceShell>
+    </>
   )
 }
 

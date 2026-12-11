@@ -16,6 +16,7 @@ export type InventoryItem = {
   quantity: number
   is_active: boolean
   rates: DemandRate[]
+  yearly_sales?: number | null
 }
 
 export type SupplyPlanItem = {

@@ -8,8 +8,8 @@ import {
   Input,
   Notice,
   PageHeader,
-  PencilIcon,
   Panel,
+  PencilIcon,
   StatusBadge,
 } from '../components/ui'
 import { useAuth } from '../context/useAuth'
@@ -76,24 +76,28 @@ const THEME_OPTIONS: Array<{
   value: ThemePreference
   label: string
   description: string
+  swatch: string
   icon: () => ReactElement
 }> = [
   {
     value: 'system',
     label: 'System',
-    description: 'Follows your device setting.',
+    description: 'Matches your operating system preference automatically.',
+    swatch: 'from-[#F4F7FA] via-[#FFFFFF] to-[#0B131B]',
     icon: MonitorIcon,
   },
   {
     value: 'light',
     label: 'Light',
-    description: 'Paper background, pine ink.',
+    description: 'Crisp porcelain canvas with clinical slate typography.',
+    swatch: 'from-[#F4F7FA] to-[#FFFFFF]',
     icon: SunIcon,
   },
   {
     value: 'dark',
     label: 'Dark',
-    description: 'Deep pine, muted teal ink.',
+    description: 'Low-glare night-shift console with bright triage accents.',
+    swatch: 'from-[#0B131B] to-[#162330]',
     icon: MoonIcon,
   },
 ]
@@ -171,9 +175,9 @@ function SettingsPage() {
       <PageHeader
         kicker="Preferences"
         title="Settings"
-        description="Password and display preferences for this account."
+        description="Password security and display preferences for this account."
         actions={
-          <StatusBadge tone="neutral">
+          <StatusBadge tone="accent">
             Appearance: {resolvedTheme === 'dark' ? 'Dark' : 'Light'}
           </StatusBadge>
         }
@@ -181,7 +185,7 @@ function SettingsPage() {
 
       <Panel
         title="Password"
-        description="Change your sign-in password. The security log records the change, never the value."
+        description="Change your sign-in password. The security log records the event, never the password."
         actions={
           <IconButton
             label={isEditingPassword ? 'Cancel editing password' : 'Change password'}
@@ -249,9 +253,14 @@ function SettingsPage() {
                 <Notice type={passwordStatus.type}>{passwordStatus.message}</Notice>
               </div>
             )}
-            <div className="rounded-md border border-line bg-paper px-4 py-4">
-              <p className="text-sm font-medium text-ink">Password is hidden</p>
-              <p className="mt-1 text-xs text-muted">Use the edit icon to set a new password.</p>
+            <div className="flex items-center justify-between gap-4 rounded-xl border border-line bg-paper/70 px-4 py-4">
+              <div>
+                <p className="text-sm font-semibold text-ink">Password is hidden</p>
+                <p className="mt-1 text-xs text-muted">Use the edit icon to set a new password.</p>
+              </div>
+              <Button type="button" variant="secondary" onClick={startPasswordEdit}>
+                Change password
+              </Button>
             </div>
           </>
         )}
@@ -271,10 +280,10 @@ function SettingsPage() {
               return (
                 <label
                   key={option.value}
-                  className={`flex cursor-pointer items-start gap-3 rounded-md border p-4 transition-colors focus-within:ring-2 focus-within:ring-accent/30 motion-reduce:transition-none ${
+                  className={`flex cursor-pointer flex-col justify-between rounded-xl border p-4 transition-colors focus-within:ring-2 focus-within:ring-accent/30 motion-reduce:transition-none ${
                     isSelected
-                      ? 'border-accent bg-accent-soft'
-                      : 'border-line bg-surface hover:bg-paper'
+                      ? 'border-accent bg-accent-soft/60 ring-1 ring-accent/25'
+                      : 'border-line bg-surface hover:bg-paper/80'
                   }`}
                 >
                   <input
@@ -285,28 +294,34 @@ function SettingsPage() {
                     onChange={() => setTheme(option.value)}
                     className="sr-only"
                   />
-                  <span
-                    className={`mt-0.5 ${isSelected ? 'text-accent' : 'text-muted'}`}
-                    aria-hidden="true"
-                  >
-                    <Icon />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-sm font-medium text-ink">{option.label}</span>
-                    <span className="mt-1 block text-xs text-muted">{option.description}</span>
-                    {isSelected && (
-                      <span className="tabular-data mt-2 block text-[11px] font-medium text-accent">
-                        Selected
+                  <div>
+                    <div
+                      className={`mb-3 h-10 w-full rounded-lg border border-line bg-gradient-to-br ${option.swatch}`}
+                      aria-hidden="true"
+                    />
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={isSelected ? 'text-accent' : 'text-muted'}
+                        aria-hidden="true"
+                      >
+                        <Icon />
                       </span>
-                    )}
-                  </span>
+                      <span className="text-sm font-semibold text-ink">{option.label}</span>
+                    </div>
+                    <p className="mt-1.5 text-xs leading-5 text-muted">{option.description}</p>
+                  </div>
+                  {isSelected && (
+                    <span className="mt-3 inline-flex w-fit rounded-full bg-surface px-2 py-0.5 text-[11px] font-semibold text-accent ring-1 ring-accent/20">
+                      Active
+                    </span>
+                  )}
                 </label>
               )
             })}
           </div>
         </fieldset>
         <p className="mt-4 text-xs text-muted">
-          This preference is stored in this browser only. It is not part of your account history.
+          This preference is stored in this browser only. It is not sent to the server or logged in your account history.
         </p>
       </Panel>
     </section>

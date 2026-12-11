@@ -101,19 +101,19 @@ function CalculatorPage() {
       <PageHeader
         kicker="Demand forecast"
         title="Calculator"
-        description="Estimate the medicine needed for a disease over any planning horizon, using the same demand rates and on-hand stock as the Dashboard."
+        description="Estimate medicine quantities needed for a single disease over any planning horizon, using your hospital's demand rates and on-hand stock."
       />
 
       <Panel
-        title="Forecast inputs"
-        description="Choose a disease and planning horizon."
+        title="Scenario inputs"
+        description="Choose a disease and planning horizon starting from today."
       >
         <form onSubmit={handleSubmit} className="space-y-5">
           <div className="grid gap-4 md:grid-cols-3">
             <Field
               label="Disease"
               htmlFor="calculator-disease"
-              hint="Each disease has its own list of medicines."
+              hint="Each disease has its own medicine list."
             >
               <Select
                 id="calculator-disease"
@@ -156,16 +156,22 @@ function CalculatorPage() {
                 ))}
               </Select>
             </Field>
+
+            <div className="rounded-xl border border-line bg-paper/70 px-4 py-3">
+              <p className="record-label">Start date &amp; region</p>
+              <p className="tabular-data mt-1.5 text-sm font-semibold text-ink">{startDate}</p>
+              <p className="mt-1 text-xs text-muted">
+                {organization?.state ? `State baseline: ${organization.state}` : 'All states fallback'}
+              </p>
+            </div>
           </div>
 
-          <p className="text-xs text-muted">Planning from {startDate}</p>
-
-          <div className="flex flex-col gap-3 border-t border-line pt-5 sm:flex-row sm:items-end sm:justify-end">
-            <div className="space-y-2 sm:mr-auto sm:max-w-md">
+          <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="sm:max-w-md">
               {error && <Notice type="error">{error}</Notice>}
             </div>
             <Button type="submit" disabled={isSubmitting} className="w-full sm:w-auto">
-              {isSubmitting ? 'Calculating…' : 'Calculate'}
+              {isSubmitting ? 'Calculating…' : 'Calculate plan'}
             </Button>
           </div>
         </form>
@@ -174,9 +180,9 @@ function CalculatorPage() {
       <section
         ref={resultSectionRef}
         aria-labelledby="forecast-result-heading"
-        className="rounded-md border border-line bg-surface shadow-panel"
+        className="rounded-2xl border border-line bg-surface shadow-panel"
       >
-        <div className="border-b border-line px-5 py-4">
+        <div className="border-b border-line px-5 py-4 sm:px-6">
           <h2
             id="forecast-result-heading"
             ref={resultHeadingRef}
@@ -188,11 +194,11 @@ function CalculatorPage() {
           <p className="mt-1 text-xs text-muted">
             {plan
               ? `${diseaseLabel(disease)} · ${formatHorizon(Number(days))}`
-              : 'Choose a disease and horizon, then calculate'}
+              : 'Choose a disease and horizon above, then run the calculation.'}
           </p>
         </div>
 
-        <div className="p-5">
+        <div className="p-5 sm:p-6">
           {isSubmitting ? (
             <div className="space-y-5" aria-busy="true" aria-live="polite">
               <span className="sr-only">Calculating forecast…</span>
@@ -200,7 +206,7 @@ function CalculatorPage() {
                 {Array.from({ length: 3 }).map((_, index) => (
                   <div
                     key={index}
-                    className="rounded-md border border-line bg-paper p-5"
+                    className="rounded-xl border border-line bg-paper p-5"
                   >
                     <div className="h-3 w-20 animate-pulse rounded bg-line/60 motion-reduce:animate-none" />
                     <div className="mt-3 h-8 w-24 animate-pulse rounded bg-line/60 motion-reduce:animate-none" />
@@ -208,7 +214,7 @@ function CalculatorPage() {
                   </div>
                 ))}
               </div>
-              <div className="rounded-md border border-line bg-surface p-4">
+              <div className="rounded-xl border border-line bg-surface p-4">
                 <div className="space-y-3">
                   {Array.from({ length: 5 }).map((_, index) => (
                     <div
@@ -220,9 +226,9 @@ function CalculatorPage() {
               </div>
             </div>
           ) : !plan ? (
-            <div className="flex min-h-[260px] flex-col items-center justify-center rounded-md border border-dashed border-line bg-paper px-6 py-12 text-center">
+            <div className="flex min-h-[240px] flex-col items-center justify-center rounded-xl border border-dashed border-line bg-paper/70 px-6 py-12 text-center">
               <span
-                className="flex h-12 w-12 items-center justify-center rounded-full bg-accent-soft text-accent"
+                className="flex h-12 w-12 items-center justify-center rounded-xl bg-accent-soft text-accent"
                 aria-hidden="true"
               >
                 <svg
@@ -235,35 +241,35 @@ function CalculatorPage() {
                   <path strokeLinecap="round" d="M3.5 16.5V9m4.5 7.5V4.5m4.5 12V7m4 9.5V11" />
                 </svg>
               </span>
-              <p className="mt-4 text-sm font-medium text-ink">
+              <p className="mt-4 text-sm font-semibold text-ink">
                 No forecast calculated yet
               </p>
               <p className="mt-1 max-w-sm text-sm leading-6 text-muted">
-                Choose a disease, month, and horizon above, then select Calculate to
-                see expected cases and the medicines you may need.
+                Select a disease and planning horizon, then click Calculate plan to
+                inspect expected cases and medicine shortfalls.
               </p>
             </div>
           ) : !selectedDisease ? (
-            <div className="rounded-md border border-dashed border-line bg-paper px-4 py-8 text-sm text-muted">
+            <div className="rounded-xl border border-dashed border-line bg-paper px-4 py-8 text-sm text-muted">
               No demand rates are configured for {diseaseLabel(disease)} yet. Add
               them from Inventory.
             </div>
           ) : (
-            <div className="space-y-5">
+            <div className="space-y-6">
               <div className="grid gap-4 sm:grid-cols-3">
-                <div className="rounded-md bg-paper p-5 ring-1 ring-line sm:col-span-1">
+                <div className="rounded-xl border border-line bg-paper/80 p-5">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <p className="record-label">Expected cases</p>
                     <StatusBadge tone={statusTone(selectedDisease.status)}>
                       {selectedDisease.status}
                     </StatusBadge>
                   </div>
-                  <p className="tabular-data mt-2 text-4xl font-semibold tracking-tight text-ink">
+                  <p className="tabular-data mt-2 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
                     {selectedDisease.expected_cases === null
                       ? '—'
                       : formatNumber(selectedDisease.expected_cases, 1)}
                   </p>
-                  <p className="mt-2 text-sm text-muted">
+                  <p className="mt-2 text-xs leading-5 text-muted">
                     {selectedDisease.expected_cases === null
                       ? selectedDisease.reason ?? 'Forecast unavailable'
                       : `${formatHorizon(Number(days))} horizon`}
@@ -271,22 +277,38 @@ function CalculatorPage() {
                   </p>
                 </div>
 
-                <div className="rounded-md border border-line bg-paper p-5">
+                <div
+                  className={`rounded-xl border p-5 ${
+                    belowTarget > 0 ? 'border-warn-line bg-warn-bg/50' : 'border-line bg-paper/80'
+                  }`}
+                >
                   <p className="record-label">Items below target</p>
-                  <p className="tabular-data mt-2 text-3xl font-semibold tracking-tight text-ink">
+                  <p
+                    className={`tabular-data mt-2 text-3xl font-semibold tracking-tight ${
+                      belowTarget > 0 ? 'text-warn-ink' : 'text-ink'
+                    }`}
+                  >
                     {formatNumber(belowTarget)}
                   </p>
-                  <p className="mt-1 text-xs text-muted">
+                  <p className="mt-2 text-xs text-muted">
                     Of {formatNumber(items.length)} medicines in this plan
                   </p>
                 </div>
 
-                <div className="rounded-md border border-line bg-paper p-5">
+                <div
+                  className={`rounded-xl border p-5 ${
+                    needsRate > 0 ? 'border-warn-line bg-warn-bg/50' : 'border-line bg-paper/80'
+                  }`}
+                >
                   <p className="record-label">Items needing a rate</p>
-                  <p className="tabular-data mt-2 text-3xl font-semibold tracking-tight text-ink">
+                  <p
+                    className={`tabular-data mt-2 text-3xl font-semibold tracking-tight ${
+                      needsRate > 0 ? 'text-warn-ink' : 'text-ink'
+                    }`}
+                  >
                     {formatNumber(needsRate)}
                   </p>
-                  <p className="mt-1 text-xs text-muted">
+                  <p className="mt-2 text-xs text-muted">
                     Set locally in Inventory before they can be estimated
                   </p>
                 </div>
@@ -295,23 +317,21 @@ function CalculatorPage() {
               <SupplyPlanTable diseases={[selectedDisease]} />
 
               {disease === 'dengue' && (
-                <div className="space-y-5">
+                <div className="space-y-6">
                   <SeasonalityChart
                     state={organization?.state}
                     disease="dengue"
                     highlightMonth={startMonth.key}
                     showMonthSelector={false}
                   />
-                  <div className="rounded-md border border-line bg-surface p-5">
-                    <IndiaDengueMap
-                      month={startMonth}
-                      selectedState={organization?.state}
-                    />
-                  </div>
+                  <IndiaDengueMap
+                    month={startMonth}
+                    selectedState={organization?.state}
+                  />
                 </div>
               )}
 
-              <p className="text-[11px] leading-5 text-muted">
+              <p className="text-xs leading-5 text-muted">
                 On-hand quantities come from Inventory. Forecast status:{' '}
                 {formatPlanStatus(selectedDisease.status)}. Per-case values are
                 provisional until your hospital verifies them.

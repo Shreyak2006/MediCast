@@ -5,16 +5,16 @@ const config = {
     extend: {
       colors: {
         brand: {
-          50: '#e3f1ed',
-          100: '#c9e5dd',
-          200: '#9ccdc1',
-          300: '#6fb0a2',
-          400: '#438f81',
-          500: '#2a786c',
-          600: '#1d6459',
-          700: '#175148',
-          800: '#123f38',
-          900: '#0e302b',
+          50: '#e3f1f6',
+          100: '#c5e2ec',
+          200: '#93c6d9',
+          300: '#5ba4bf',
+          400: '#2d82a3',
+          500: '#0d5c75',
+          600: '#0a4a5e',
+          700: '#083b4c',
+          800: '#062d3a',
+          900: '#04202a',
         },
         paper: 'rgb(var(--paper-rgb) / <alpha-value>)',
         canvas: 'rgb(var(--canvas-rgb) / <alpha-value>)',
@@ -42,11 +42,14 @@ const config = {
         'danger-line': 'rgb(var(--danger-line-rgb) / <alpha-value>)',
       },
       fontFamily: {
-        sans: ['"IBM Plex Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+        sans: ['"Instrument Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       boxShadow: {
-        panel: '0 1px 0 rgb(var(--shadow-rgb) / 0.04), 0 8px 24px rgb(var(--shadow-rgb) / 0.06)',
+        panel:
+          '0 1px 2px rgb(var(--shadow-rgb) / 0.04), 0 6px 20px -4px rgb(var(--shadow-rgb) / 0.06)',
+        elevated:
+          '0 4px 12px -2px rgb(var(--shadow-rgb) / 0.08), 0 16px 36px -8px rgb(var(--shadow-rgb) / 0.12)',
       },
     },
   },

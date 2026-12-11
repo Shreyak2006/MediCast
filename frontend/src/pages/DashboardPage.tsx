@@ -10,7 +10,7 @@ import SeasonalityChart from '../components/SeasonalityChart'
 import { Button, PageHeader, Panel, Select, StatusBadge } from '../components/ui'
 import { useAuth } from '../context/useAuth'
 import { getCoverInfoFromPlanMedicine } from '../lib/cover'
-import { diseaseLabel } from '../lib/demand'
+import { diseaseLabel, formatPlanStatus } from '../lib/demand'
 import { formatNumber } from '../lib/format'
 
 type MonthOption = { key: string; label: string; fullLabel: string }
@@ -39,7 +39,6 @@ const HORIZONS = [
 
 function getRecentMonths(count = 12): MonthOption[] {
   const today = new Date()
-  // Past months, plus the current month and the next three.
   const thisMonth = new Date(today.getFullYear(), today.getMonth(), 1)
   return Array.from({ length: count + 4 }, (_, index) => {
     const date = new Date(
@@ -60,13 +59,13 @@ function countLabel(count: number, singular: string) {
   return `${formatNumber(count)} ${count === 1 ? singular : `${singular}s`}`
 }
 
-function ViewAllLink() {
+function ViewAllLink({ label = 'Open Inventory' }: { label?: string }) {
   return (
     <Link
       to="/inventory"
-      className="rounded text-xs font-medium text-accent underline decoration-accent/30 underline-offset-4 transition-colors hover:decoration-accent focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none"
+      className="rounded-lg border border-line bg-paper px-2.5 py-1 text-xs font-medium text-accent transition-colors hover:border-accent/40 hover:bg-accent-soft/60 focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none"
     >
-      View all
+      {label}
     </Link>
   )
 }
@@ -76,15 +75,16 @@ function DashboardSkeleton() {
     <div className="space-y-6" aria-busy="true" aria-live="polite">
       <span className="sr-only">Loading supply briefing…</span>
 
-      <div className="rounded-md border border-line bg-surface p-5 shadow-panel sm:p-6">
-        <div className="h-4 w-32 animate-pulse rounded bg-paper motion-reduce:animate-none" />
-        <div className="mt-4 h-7 w-44 animate-pulse rounded bg-paper motion-reduce:animate-none" />
+      <div className="rounded-2xl border border-line bg-surface p-6 shadow-panel">
+        <div className="h-5 w-28 animate-pulse rounded-full bg-paper motion-reduce:animate-none" />
+        <div className="mt-4 h-8 w-44 animate-pulse rounded bg-paper motion-reduce:animate-none" />
         <div className="mt-2 h-4 w-full max-w-md animate-pulse rounded bg-paper motion-reduce:animate-none" />
-        <div className="mt-5 grid grid-cols-2 gap-4 border-t border-line pt-4 sm:grid-cols-4">
+        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, index) => (
-            <div key={index}>
-              <div className="h-3 w-16 animate-pulse rounded bg-paper motion-reduce:animate-none" />
-              <div className="mt-2 h-6 w-12 animate-pulse rounded bg-paper motion-reduce:animate-none" />
+            <div key={index} className="rounded-xl border border-line bg-paper/60 p-4">
+              <div className="h-3 w-20 animate-pulse rounded bg-line/60 motion-reduce:animate-none" />
+              <div className="mt-2.5 h-7 w-14 animate-pulse rounded bg-line/60 motion-reduce:animate-none" />
+              <div className="mt-2 h-3 w-24 animate-pulse rounded bg-line/40 motion-reduce:animate-none" />
             </div>
           ))}
         </div>
@@ -94,14 +94,14 @@ function DashboardSkeleton() {
         {Array.from({ length: 2 }).map((_, panelIndex) => (
           <div
             key={panelIndex}
-            className="rounded-md border border-line bg-surface p-5 shadow-panel"
+            className="rounded-2xl border border-line bg-surface p-6 shadow-panel"
           >
             <div className="h-5 w-36 animate-pulse rounded bg-paper motion-reduce:animate-none" />
             <div className="mt-5 space-y-4">
               {Array.from({ length: 4 }).map((_, rowIndex) => (
                 <div key={rowIndex}>
-                  <div className="h-4 w-40 animate-pulse rounded bg-paper motion-reduce:animate-none" />
-                  <div className="mt-2 h-3 w-24 animate-pulse rounded bg-paper motion-reduce:animate-none" />
+                  <div className="h-4 w-44 animate-pulse rounded bg-paper motion-reduce:animate-none" />
+                  <div className="mt-2 h-3 w-28 animate-pulse rounded bg-paper motion-reduce:animate-none" />
                 </div>
               ))}
             </div>
@@ -222,14 +222,12 @@ function DashboardPage() {
           shortMedicines.length === 1 ? 'falls' : 'fall'
         } short of the ${horizonDays}-day target.`,
       )
-    } else {
-      if (setupMedicines.length === 0) {
-        summaryParts.push(
-          medicines.length === 1
-            ? `The 1 planned medicine meets the ${horizonDays}-day target.`
-            : `All ${formatNumber(medicines.length)} planned medicines meet the ${horizonDays}-day target.`,
-        )
-      }
+    } else if (setupMedicines.length === 0) {
+      summaryParts.push(
+        medicines.length === 1
+          ? `The 1 planned medicine meets the ${horizonDays}-day target.`
+          : `All ${formatNumber(medicines.length)} planned medicines meet the ${horizonDays}-day target.`,
+      )
     }
 
     if (setupMedicines.length > 0) {
@@ -290,12 +288,11 @@ function DashboardPage() {
     })
     .slice(0, 5)
     .map((item: SupplyPlanMedicine) => {
-      // Dashboard text on medicine rows
       let subtitle = item.diseases.map(diseaseLabel).join(', ') || 'No disease linked'
       if (item.has_no_baseline) {
         subtitle += ' · Excludes normal usage'
       } else if (item.baseline !== null && item.outbreak !== null) {
-        subtitle += ` · Normal use ${item.baseline} + outbreak ${item.outbreak}`
+        subtitle += ` · Normal use ${formatNumber(item.baseline)} + outbreak ${formatNumber(item.outbreak)}`
       }
       return {
         key: item.medicine,
@@ -323,18 +320,12 @@ function DashboardPage() {
     )
     .slice(0, 5)
     .map((item) => {
-      // Dashboard text on medicine rows
       let subtitle = item.diseases.map(diseaseLabel).join(', ') || 'No disease linked'
       if (item.has_no_baseline) {
         subtitle += ' · Excludes normal usage'
       } else if (item.baseline !== null && item.outbreak !== null) {
-        subtitle += ` · Normal use ${item.baseline} + outbreak ${item.outbreak}`
-      } else if (item.outbreak === null) {
-        // show nothing extra for that part — do not append
+        subtitle += ` · Normal use ${formatNumber(item.baseline)} + outbreak ${formatNumber(item.outbreak)}`
       }
-      const reasons: string[] = []
-      if (item.has_unrated) reasons.push('needs a usage rate')
-      if (item.has_no_forecast) reasons.push('forecast unavailable')
 
       return {
         key: item.medicine,
@@ -362,15 +353,15 @@ function DashboardPage() {
         title="Dashboard"
         description={description}
         actions={
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-surface p-3 shadow-xs">
             <label className="block w-40">
-              <span className="mb-1.5 block text-xs font-medium text-muted">
+              <span className="mb-1 block text-xs font-medium text-muted">
                 Plan start month
               </span>
               <Select
                 value={monthKey}
                 onChange={(event) => setMonthKey(event.target.value)}
-                className="tabular-data"
+                className="tabular-data py-2"
               >
                 {months.map((month) => (
                   <option key={month.key} value={month.key}>
@@ -380,13 +371,13 @@ function DashboardPage() {
               </Select>
             </label>
             <label className="block w-32">
-              <span className="mb-1.5 block text-xs font-medium text-muted">
+              <span className="mb-1 block text-xs font-medium text-muted">
                 Plan length
               </span>
               <Select
                 value={horizonDays}
                 onChange={(event) => setHorizonDays(event.target.value)}
-                className="tabular-data"
+                className="tabular-data py-2"
               >
                 {HORIZONS.map((horizon) => (
                   <option key={horizon.days} value={horizon.days}>
@@ -396,7 +387,7 @@ function DashboardPage() {
               </Select>
             </label>
             {isLoading && plan && (
-              <p className="pb-2.5 text-xs text-muted" aria-live="polite">
+              <p className="pb-2 text-xs font-medium text-accent" aria-live="polite">
                 Refreshing…
               </p>
             )}
@@ -407,8 +398,8 @@ function DashboardPage() {
       {isLoading && !plan && <DashboardSkeleton />}
 
       {!isLoading && error && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-danger-line bg-danger-bg px-4 py-3">
-          <p className="text-sm text-danger-ink" role="alert">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-danger-line bg-danger-bg px-5 py-4">
+          <p className="text-sm font-medium text-danger-ink" role="alert">
             {error}
           </p>
           <Button
@@ -432,7 +423,7 @@ function DashboardPage() {
           <div className="grid gap-6 lg:grid-cols-2">
             <Panel
               title="Restock priorities"
-              description={`Medicines with a gap in the ${horizonLabel} plan.`}
+              description={`Top shortfalls in the ${horizonLabel} plan, sorted by fewest cover days.`}
               actions={<ViewAllLink />}
             >
               <PriorityList
@@ -444,7 +435,7 @@ function DashboardPage() {
 
             <Panel
               title="Needs setup"
-              description="Medicines that cannot be estimated yet."
+              description="Medicines awaiting a usage rate or an available disease forecast."
               actions={<ViewAllLink />}
             >
               <PriorityList
@@ -456,37 +447,52 @@ function DashboardPage() {
           </div>
 
           <section aria-labelledby="demand-outlook-heading" className="space-y-4">
-            <div>
-              <h2
-                id="demand-outlook-heading"
-                className="text-lg font-semibold tracking-tight text-ink"
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2
+                  id="demand-outlook-heading"
+                  className="text-lg font-semibold tracking-tight text-ink"
+                >
+                  Demand outlook
+                </h2>
+                <p className="mt-1 max-w-2xl text-sm text-muted">
+                  Model estimates for {selectedMonth.fullLabel}. The seasonality chart
+                  follows the month selected above.
+                </p>
+              </div>
+              <Link
+                to="/calculator"
+                className="rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold text-accent transition-colors hover:border-accent/40 hover:bg-paper"
               >
-                Demand outlook
-              </h2>
-              <p className="mt-1 max-w-2xl text-sm text-muted">
-                Model estimates for {selectedMonth.fullLabel}. The seasonality chart
-                follows the month selected above.
-              </p>
+                Open Calculator
+              </Link>
             </div>
 
             {plan.diseases.length > 0 && (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2">
                 {plan.diseases.map((disease) => (
                   <div
                     key={disease.disease}
-                    className="rounded-md border border-line bg-surface px-4 py-3"
+                    className="flex items-start justify-between gap-4 rounded-2xl border border-line bg-surface p-5 shadow-panel"
                   >
-                    <p className="record-label">{diseaseLabel(disease.disease)}</p>
-                    <p className="tabular-data mt-1 text-xl font-semibold text-ink">
-                      {disease.expected_cases === null
-                        ? '—'
-                        : formatNumber(disease.expected_cases, 1)}
-                    </p>
-                    <p className="mt-0.5 text-xs text-muted">
-                      {disease.expected_cases === null
-                        ? disease.reason ?? 'Forecast unavailable'
-                        : 'expected cases'}
-                    </p>
+                    <div>
+                      <p className="record-label">{diseaseLabel(disease.disease)}</p>
+                      <p className="tabular-data mt-1.5 text-3xl font-semibold tracking-tight text-ink">
+                        {disease.expected_cases === null
+                          ? '—'
+                          : formatNumber(disease.expected_cases, 1)}
+                      </p>
+                      <p className="mt-1 text-xs text-muted">
+                        {disease.expected_cases === null
+                          ? disease.reason ?? 'Forecast unavailable'
+                          : `Model-estimated cases (${horizonLabel})`}
+                      </p>
+                    </div>
+                    <StatusBadge
+                      tone={disease.status === 'available' ? 'positive' : 'warning'}
+                    >
+                      {formatPlanStatus(disease.status)}
+                    </StatusBadge>
                   </div>
                 ))}
               </div>

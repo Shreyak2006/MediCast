@@ -114,9 +114,7 @@ function ClockIcon({ className = 'h-4 w-4' }: { className?: string }) {
 
 function getInitials(name: string) {
   const trimmed = name.trim()
-
   if (!trimmed) return '?'
-
   return trimmed
     .split(/\s+/)
     .slice(0, 2)
@@ -133,9 +131,9 @@ function Avatar({
 }) {
   return (
     <span
-      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-semibold ${
         tone === 'warning'
-          ? 'bg-warn-bg text-signal-low'
+          ? 'bg-warn-bg text-warn-ink'
           : 'bg-accent-soft text-accent'
       }`}
       aria-hidden="true"
@@ -172,10 +170,14 @@ function SummaryStat({
   const isWarning = tone === 'warning'
 
   return (
-    <div className="flex items-start gap-4 bg-surface px-5 py-5">
+    <div
+      className={`flex items-start gap-4 rounded-2xl border px-5 py-4 shadow-panel ${
+        isWarning ? 'border-warn-line bg-warn-bg/50' : 'border-line bg-surface'
+      }`}
+    >
       <span
-        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
-          isWarning ? 'bg-warn-bg text-signal-low' : 'bg-accent-soft text-accent'
+        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+          isWarning ? 'bg-warn-bg text-warn-ink' : 'bg-accent-soft text-accent'
         }`}
         aria-hidden="true"
       >
@@ -185,7 +187,7 @@ function SummaryStat({
         <p className="record-label">{label}</p>
         <p
           className={`tabular-data mt-1 text-2xl font-semibold tracking-tight ${
-            isWarning ? 'text-signal-low' : 'text-ink'
+            isWarning ? 'text-warn-ink' : 'text-ink'
           }`}
         >
           {value}
@@ -203,9 +205,9 @@ function RequestsSkeleton() {
       {Array.from({ length: 3 }).map((_, index) => (
         <div
           key={index}
-          className="flex items-center gap-3 rounded-md border border-line bg-paper px-4 py-3"
+          className="flex items-center gap-3 rounded-xl border border-line bg-paper px-4 py-3"
         >
-          <div className="h-9 w-9 shrink-0 animate-pulse rounded-full bg-line/60 motion-reduce:animate-none" />
+          <div className="h-9 w-9 shrink-0 animate-pulse rounded-xl bg-line/60 motion-reduce:animate-none" />
           <div className="min-w-0 flex-1 space-y-2">
             <div className="h-4 w-32 max-w-full animate-pulse rounded bg-line/60 motion-reduce:animate-none" />
             <div className="h-3 w-48 max-w-full animate-pulse rounded bg-line/40 motion-reduce:animate-none" />
@@ -416,31 +418,28 @@ function AdminPage() {
         title="Team access"
         description={`Manage who can access ${organization?.name ?? 'your organization'}, and review requests to join.`}
         actions={
-          <div className="relative">
-            <IconButton
-              label={requestCount > 0 ? `${requestLabel} pending` : 'Join requests'}
-              onClick={openRequests}
-              aria-haspopup="dialog"
-              aria-expanded={isRequestsOpen}
-              aria-controls="join-requests-panel"
-            >
-              <UserPlusIcon />
-            </IconButton>
+          <Button
+            type="button"
+            variant={requestCount > 0 ? 'primary' : 'secondary'}
+            onClick={openRequests}
+            aria-haspopup="dialog"
+            aria-expanded={isRequestsOpen}
+            aria-controls="join-requests-panel"
+          >
+            <UserPlusIcon />
+            <span>Join requests</span>
             {requestCount > 0 && (
-              <span
-                aria-hidden="true"
-                className="tabular-data absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-canvas ring-2 ring-canvas"
-              >
+              <span className="tabular-data rounded-full bg-white/20 px-2 py-0.5 text-xs font-semibold">
                 {requestCount}
               </span>
             )}
-          </div>
+          </Button>
         }
       />
 
       {error && <Notice type="error">{error}</Notice>}
 
-      <div className="grid gap-px overflow-hidden rounded-md border border-line bg-line shadow-panel sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-3">
         <SummaryStat
           label="Members"
           value={String(members.length)}
@@ -482,13 +481,14 @@ function AdminPage() {
             onChange={setMemberQuery}
           />
         }
+        noPadding
       >
         {members.length === 0 ? (
-          <p className="rounded-md border border-dashed border-line bg-paper px-4 py-6 text-center text-sm text-muted">
+          <p className="m-6 rounded-xl border border-dashed border-line bg-paper px-4 py-6 text-center text-sm text-muted">
             No members in this organization.
           </p>
         ) : visibleMembers.length === 0 ? (
-          <p className="rounded-md border border-dashed border-line bg-paper px-4 py-6 text-center text-sm text-muted">
+          <p className="m-6 rounded-xl border border-dashed border-line bg-paper px-4 py-6 text-center text-sm text-muted">
             No members match “{memberQuery.trim()}”.
           </p>
         ) : (
@@ -514,10 +514,10 @@ function AdminPage() {
                         <div className="flex min-w-0 items-center gap-3">
                           <Avatar name={member.name} />
                           <div className="min-w-0">
-                            <p className="flex items-center gap-2 font-medium text-ink">
+                            <p className="flex items-center gap-2 font-semibold text-ink">
                               <span className="truncate">{member.name}</span>
                               {isSelf && (
-                                <span className="shrink-0 rounded bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-accent uppercase">
+                                <span className="shrink-0 rounded-md bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-accent uppercase">
                                   You
                                 </span>
                               )}
@@ -607,27 +607,27 @@ function AdminPage() {
           {isLoadingRequests ? (
             <RequestsSkeleton />
           ) : requestCount === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-md border border-dashed border-line bg-paper px-6 py-10 text-center">
+            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-line bg-paper/70 px-6 py-10 text-center">
               <span
-                className="flex h-12 w-12 items-center justify-center rounded-full bg-accent-soft text-accent"
+                className="flex h-12 w-12 items-center justify-center rounded-xl bg-accent-soft text-accent"
                 aria-hidden="true"
               >
                 <UserPlusIcon className="h-5 w-5" />
               </span>
-              <p className="mt-4 text-sm font-medium text-ink">No one is waiting to join</p>
+              <p className="mt-4 text-sm font-semibold text-ink">No one is waiting to join</p>
               <p className="mt-1 max-w-sm text-sm leading-6 text-muted">
                 Share your organization code with colleagues so they can request access.
               </p>
               <Link
                 to="/organization-info"
                 onClick={closeRequests}
-                className="mt-4 rounded text-xs font-medium text-accent underline decoration-accent/30 underline-offset-4 transition-colors hover:decoration-accent focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none"
+                className="mt-4 rounded text-xs font-semibold text-accent underline decoration-accent/30 underline-offset-4 transition-colors hover:decoration-accent focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none"
               >
                 View organization code
               </Link>
             </div>
           ) : visibleRequests.length === 0 ? (
-            <p className="rounded-md border border-dashed border-line bg-paper px-4 py-6 text-center text-sm text-muted">
+            <p className="rounded-xl border border-dashed border-line bg-paper px-4 py-6 text-center text-sm text-muted">
               No requests match “{requestQuery.trim()}”.
             </p>
           ) : (
@@ -638,11 +638,11 @@ function AdminPage() {
                 return (
                   <li
                     key={request.id}
-                    className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0 sm:gap-4"
+                    className="flex flex-wrap items-center gap-3 py-3.5 first:pt-0 last:pb-0 sm:gap-4"
                   >
                     <Avatar name={request.name} tone="warning" />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-ink">{request.name}</p>
+                      <p className="truncate text-sm font-semibold text-ink">{request.name}</p>
                       <p className="truncate text-xs text-muted">{request.email}</p>
                     </div>
                     <p className="tabular-data w-full text-xs text-muted sm:w-auto">

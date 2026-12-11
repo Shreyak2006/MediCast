@@ -117,11 +117,11 @@ function Modal({
     <div id={id} className="fixed inset-0 z-50 overflow-y-auto">
       <div
         aria-hidden="true"
-        className="fixed inset-0 bg-ink/35 backdrop-blur-sm"
+        className="fixed inset-0 bg-ink/40 backdrop-blur-sm"
         onClick={onClose}
       />
       <div
-        className="flex min-h-full items-start justify-center p-4 pt-16 sm:pt-20"
+        className="flex min-h-full items-start justify-center p-4 pt-12 sm:pt-16"
         onClick={(event) => {
           if (event.target === event.currentTarget) onClose()
         }}
@@ -132,7 +132,7 @@ function Modal({
           aria-modal="true"
           aria-labelledby={labelledBy}
           tabIndex={-1}
-          className={`relative z-10 w-full ${SIZE_CLASSES[size]} rounded-lg shadow-panel outline-none`}
+          className={`relative z-10 w-full ${SIZE_CLASSES[size]} rounded-2xl shadow-elevated outline-none`}
         >
           {children}
         </div>

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Button, Field, Input, Notice } from '../components/ui'
+import { BrandMark, Button, Field, Input, Notice } from '../components/ui'
 import { useAuth } from '../context/useAuth'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -12,6 +12,12 @@ type FieldErrors = {
   password?: string
 }
 
+const ONBOARDING_STEPS = [
+  'Create your staff account with your work email.',
+  'Register a new hospital workspace or enter your team join code.',
+  'Track on-hand medicines, set per-case usage rates, and review forecasts.',
+]
+
 function SignupPage() {
   const { signup } = useAuth()
   const navigate = useNavigate()
@@ -21,6 +27,7 @@ function SignupPage() {
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState<FieldErrors>({})
   const [formError, setFormError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   function clearError(field: keyof FieldErrors) {
     setErrors((current) => ({ ...current, [field]: undefined }))
@@ -56,6 +63,7 @@ function SignupPage() {
       return
     }
 
+    setIsSubmitting(true)
     try {
       const nextState = await signup(nameValue, emailValue, password)
       navigate(nextState.organization ? '/dashboard' : '/organization')
@@ -63,49 +71,56 @@ function SignupPage() {
       setFormError(
         error instanceof Error ? error.message : 'Unable to create your account. Please try again.',
       )
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
   return (
-    <main className="flex min-h-screen items-center px-5 py-10 sm:px-8">
-      <div className="mx-auto grid w-full max-w-5xl items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <aside className="hidden border-r border-line pr-12 lg:block">
-          <p className="font-mono text-xs uppercase tracking-[0.18em] text-accent">
-            MediCast · Clinical supply
+    <main className="flex min-h-screen items-center bg-canvas px-5 py-10 sm:px-8">
+      <div className="mx-auto grid w-full max-w-5xl items-center gap-10 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1fr)]">
+        <aside className="hidden rounded-2xl border border-line bg-surface p-8 shadow-panel lg:block">
+          <p className="inline-flex items-center gap-2 text-xs font-semibold text-accent">
+            <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
+            Facility onboarding
           </p>
-          <h2 className="mt-8 max-w-sm text-3xl font-semibold leading-tight tracking-tight text-ink">
-            Set up your hospital workspace.
+          <h2 className="mt-4 text-2xl font-semibold leading-snug tracking-tight text-ink">
+            Set up your hospital supply workspace.
           </h2>
-          <p className="mt-4 max-w-sm text-sm leading-6 text-muted">
-            Create an account, then create or join an organization to start planning stock.
+          <p className="mt-3 text-sm leading-6 text-muted">
+            Admin-approved join codes keep each facility&apos;s stock ledger and demand rates
+            private to its verified team.
           </p>
-          <div className="mt-12 max-w-sm border-t border-line pt-5 font-mono text-xs text-muted">
-            Admin-approved access keeps records trustworthy.
-          </div>
+
+          <ol className="mt-8 space-y-3.5 border-t border-line pt-6">
+            {ONBOARDING_STEPS.map((step, index) => (
+              <li key={step} className="flex items-start gap-3">
+                <span className="tabular-data flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent">
+                  {index + 1}
+                </span>
+                <p className="pt-0.5 text-sm leading-5 text-ink">{step}</p>
+              </li>
+            ))}
+          </ol>
         </aside>
 
         <div>
-          <Link to="/" className="inline-flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-sm bg-accent font-mono text-xs font-semibold text-canvas">
-              MC
-            </span>
-            <span className="font-semibold tracking-tight text-ink">MediCast</span>
+          <Link to="/" className="inline-flex items-center gap-2.5">
+            <BrandMark size="md" />
+            <span className="text-lg font-semibold tracking-tight text-ink">MediCast</span>
           </Link>
 
-          <div className="mt-10">
-            <p className="font-mono text-xs uppercase tracking-[0.18em] text-accent">Get started</p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink">
-              Create your account
-            </h1>
-            <p className="mt-2 text-sm leading-6 text-muted">
-              Use your work email so your team can identify your record.
+          <div className="mt-8">
+            <h1 className="text-3xl font-semibold tracking-tight text-ink">Create account</h1>
+            <p className="mt-1.5 text-sm leading-6 text-muted">
+              Use your work email so colleagues and administrators can recognize your record.
             </p>
           </div>
 
           <form
             onSubmit={handleSubmit}
             noValidate
-            className="mt-7 rounded-lg border border-line bg-surface p-6 shadow-panel sm:p-7"
+            className="mt-6 rounded-2xl border border-line bg-surface p-6 shadow-panel sm:p-7"
           >
             <Field
               label="Full name"
@@ -179,8 +194,8 @@ function SignupPage() {
             )}
 
             <div className="mt-7">
-              <Button type="submit" className="w-full">
-                Create account
+              <Button type="submit" className="w-full" disabled={isSubmitting}>
+                {isSubmitting ? 'Creating account…' : 'Create account'}
               </Button>
             </div>
           </form>
@@ -189,7 +204,7 @@ function SignupPage() {
             Already have an account?{' '}
             <Link
               to="/login"
-              className="font-medium text-accent underline decoration-accent/30 underline-offset-4 hover:decoration-accent"
+              className="font-semibold text-accent underline decoration-accent/30 underline-offset-4 hover:decoration-accent"
             >
               Sign in
             </Link>

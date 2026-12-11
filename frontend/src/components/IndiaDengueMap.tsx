@@ -85,27 +85,35 @@ function IndiaDengueMap({ month, selectedState }: IndiaDengueMapProps) {
   }, [selectedCanonical, casesByState, top])
 
   const activeCases = activeState ? (casesByState.get(activeState) ?? 0) : 0
+  const activeLabel =
+    data.find((item) => canonicalState(item.state) === activeState)?.state ??
+    selectedState ??
+    '—'
 
   return (
-    <div>
-      <div className="flex items-start justify-between gap-3">
+    <div className="rounded-2xl border border-line bg-surface p-5 shadow-panel sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-medium text-muted">Model estimate</p>
-          <h3 className="mt-1 text-base font-semibold text-ink">Dengue signal across India</h3>
-          <p className="mt-1 text-xs text-muted">
-            {month.fullLabel} · predicted from trained seasonal model, not a surveillance feed.
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-semibold text-accent">
+            Model estimate
+          </span>
+          <h3 className="mt-2 text-base font-semibold tracking-tight text-ink sm:text-lg">
+            Dengue signal across India
+          </h3>
+          <p className="mt-1 text-xs leading-5 text-muted">
+            {month.fullLabel} · predicted from trained seasonal model, not a live surveillance feed.
           </p>
         </div>
-        <div className="text-right">
-          <p className="text-xs text-muted">Highest</p>
-          <p className="tabular-data mt-1 text-sm font-medium text-ink">
+        <div className="rounded-xl border border-line bg-paper/80 px-3.5 py-2 text-right">
+          <p className="text-[11px] font-medium text-muted">Highest state</p>
+          <p className="tabular-data mt-0.5 text-sm font-semibold text-ink">
             {top[0]?.state ?? '—'} · {formatNumber(top[0]?.cases ?? 0)}
           </p>
         </div>
       </div>
 
-      <div className="mt-3 grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(150px,0.45fr)] sm:items-start">
-        <div className="mx-auto w-full max-w-[340px]">
+      <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(200px,0.55fr)] lg:items-start">
+        <div className="mx-auto w-full max-w-[340px] rounded-xl bg-paper/50 p-3">
           <svg
             viewBox={indiaMap.viewBox}
             role="img"
@@ -150,62 +158,88 @@ function IndiaDengueMap({ month, selectedState }: IndiaDengueMapProps) {
           </svg>
         </div>
 
-        <div>
-          <p className="text-xs font-medium text-muted">Top states</p>
-          <ol className="mt-2 space-y-1.5">
-            {top.map((item, index) => {
-              const canonical = canonicalState(item.state)
-              const isActive = canonical === activeState
-              return (
-                <li key={item.state}>
-                  <button
-                    type="button"
-                    onClick={() => setActiveState(canonical)}
-                    className={`flex w-full items-baseline justify-between gap-2 rounded px-1.5 py-1 text-left text-xs transition-colors focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none ${
-                      isActive
-                        ? 'bg-accent-soft text-accent'
-                        : 'text-ink hover:bg-canvas'
-                    }`}
-                  >
-                    <span className="flex min-w-0 items-baseline gap-1.5">
-                      <span className="tabular-data w-3 text-muted">{index + 1}</span>
-                      <span className="truncate">{item.state}</span>
-                    </span>
-                    <span className="tabular-data font-medium">{formatNumber(item.cases)}</span>
-                  </button>
-                </li>
-              )
-            })}
-          </ol>
+        <div className="space-y-4">
+          <div className="rounded-xl border border-line bg-paper/70 p-4">
+            <p className="text-xs font-medium text-muted">Selected state</p>
+            <p className="mt-1 text-base font-semibold text-ink">{activeLabel}</p>
+            <p className="tabular-data mt-0.5 text-sm font-medium text-accent">
+              {formatNumber(activeCases)} model-estimated cases
+            </p>
+          </div>
+
+          <div>
+            <p className="text-xs font-semibold text-muted">Top states</p>
+            <ol className="mt-2.5 space-y-2">
+              {top.map((item, index) => {
+                const canonical = canonicalState(item.state)
+                const isActive = canonical === activeState
+                const pct = Math.max(8, Math.round((item.cases / max) * 100))
+                return (
+                  <li key={item.state}>
+                    <button
+                      type="button"
+                      onClick={() => setActiveState(canonical)}
+                      className={`w-full rounded-xl border px-3 py-2 text-left text-xs transition-colors focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none ${
+                        isActive
+                          ? 'border-accent/40 bg-accent-soft text-accent'
+                          : 'border-line bg-surface text-ink hover:bg-paper'
+                      }`}
+                    >
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="flex min-w-0 items-baseline gap-2">
+                          <span className="tabular-data text-muted">{index + 1}.</span>
+                          <span className="truncate font-medium">{item.state}</span>
+                        </span>
+                        <span className="tabular-data font-semibold">{formatNumber(item.cases)}</span>
+                      </div>
+                      <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-paper">
+                        <div
+                          className="h-full rounded-full bg-accent"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </button>
+                  </li>
+                )
+              })}
+            </ol>
+          </div>
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
         <div className="flex items-center gap-2 text-xs text-muted">
           <span>Low</span>
           <span className="flex" aria-hidden="true">
             {SCALE.map((color) => (
               <span
                 key={color}
-                className="h-2.5 w-5 first:rounded-l-sm last:rounded-r-sm"
+                className="h-2.5 w-6 first:rounded-l-sm last:rounded-r-sm"
                 style={{ backgroundColor: color }}
               />
             ))}
           </span>
           <span>High</span>
         </div>
-        <p className="tabular-data text-xs text-ink">
-          {top.find((item) => canonicalState(item.state) === activeState)?.state ?? selectedState ?? '—'}: {formatNumber(activeCases)} model-estimated cases
-        </p>
+        {selectedState && (
+          <span className="inline-flex items-center gap-1.5 text-xs text-muted">
+            <span
+              className="inline-block h-2.5 w-2.5 rounded-sm border-2"
+              style={{ borderColor: 'rgb(var(--warn-strong-rgb))' }}
+              aria-hidden="true"
+            />
+            Hospital state outlined
+          </span>
+        )}
       </div>
 
-      <p className="mt-2 text-[11px] text-muted">
+      <p className="mt-2.5 text-[11px] text-muted">
         {error ? error : 'Model estimate from trained seasonal model, not a surveillance feed.'} Outlines:{' '}
         <a
           href="https://mapsvg.com/maps/india"
           target="_blank"
           rel="noreferrer"
-          className="underline decoration-slate-300 underline-offset-2 hover:text-ink"
+          className="underline decoration-line underline-offset-2 hover:text-ink"
         >
           MapSVG
         </a>

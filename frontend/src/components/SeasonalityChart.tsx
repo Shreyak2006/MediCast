@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  Area,
+  AreaChart,
   CartesianGrid,
-  Line,
-  LineChart,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -85,14 +85,16 @@ function SeasonalityChart({
   const title = isDengue ? `Dengue seasonality · ${state ?? 'All states'}` : `Seasonality · ${selectedDisease}`
 
   return (
-    <div className="rounded-md border border-line bg-surface p-5">
+    <div className="rounded-2xl border border-line bg-surface p-5 shadow-panel sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-medium text-accent">Model estimate</p>
-          <h2 className="mt-1 text-lg font-semibold tracking-tight text-ink">{title}</h2>
-          <p className="mt-1 text-sm text-muted">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-semibold text-accent">
+            Model estimate
+          </span>
+          <h2 className="mt-2 text-base font-semibold tracking-tight text-ink sm:text-lg">{title}</h2>
+          <p className="mt-1 text-xs leading-5 text-muted sm:text-sm">
             {isDengue
-              ? 'Predicted from the trained seasonal model, not a surveillance feed.'
+              ? 'Predicted from the trained seasonal model, not a live surveillance feed.'
               : 'Seasonality chart is currently available for dengue model estimates.'}
           </p>
         </div>
@@ -115,14 +117,20 @@ function SeasonalityChart({
       </div>
 
       {!isDengue ? (
-        <div className="mt-4 rounded-md border border-dashed border-line bg-paper px-4 py-8 text-sm text-muted">
+        <div className="mt-4 rounded-xl border border-dashed border-line bg-paper px-4 py-8 text-sm text-muted">
           No seasonality model chart is available for {medicine} yet.
         </div>
       ) : (
         <>
-          <div className="mt-4 h-64">
+          <div className="mt-5 h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={points} margin={{ top: 12, right: 8, left: -12, bottom: 0 }}>
+              <AreaChart data={points} margin={{ top: 12, right: 10, left: -12, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="dengueSeasonGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="rgb(var(--accent-rgb))" stopOpacity={0.22} />
+                    <stop offset="95%" stopColor="rgb(var(--accent-rgb))" stopOpacity={0.01} />
+                  </linearGradient>
+                </defs>
                 <CartesianGrid vertical={false} stroke="rgb(var(--line-rgb))" strokeDasharray="3 5" />
                 <XAxis
                   dataKey="label"
@@ -143,37 +151,45 @@ function SeasonalityChart({
                     'Seasonal baseline',
                   ]}
                   contentStyle={{
-                    borderRadius: 10,
+                    backgroundColor: 'rgb(var(--surface-rgb))',
+                    color: 'rgb(var(--ink-rgb))',
+                    borderRadius: 12,
                     border: '1px solid rgb(var(--line-rgb))',
                     fontSize: 12,
-                    boxShadow: '0 8px 24px rgb(var(--shadow-rgb) / 0.10)',
+                    boxShadow: '0 8px 24px rgb(var(--shadow-rgb) / 0.12)',
                   }}
                 />
                 <ReferenceLine
                   x={selected.label}
                   stroke="rgb(var(--warn-strong-rgb))"
                   strokeDasharray="4 4"
-                  strokeWidth={1.5}
+                  strokeWidth={1.75}
                 />
-                <Line
+                <Area
                   type="monotone"
                   dataKey="cases"
                   stroke="rgb(var(--accent-rgb))"
                   strokeWidth={2.5}
-                  dot={{ r: 2.5, fill: 'rgb(var(--accent-rgb))', strokeWidth: 0 }}
-                  activeDot={{ r: 5, fill: 'rgb(var(--warn-strong-rgb))', stroke: 'rgb(var(--surface-rgb))', strokeWidth: 2 }}
+                  fill="url(#dengueSeasonGradient)"
+                  dot={{ r: 3, fill: 'rgb(var(--accent-rgb))', strokeWidth: 0 }}
+                  activeDot={{
+                    r: 5,
+                    fill: 'rgb(var(--warn-strong-rgb))',
+                    stroke: 'rgb(var(--surface-rgb))',
+                    strokeWidth: 2,
+                  }}
                 />
-              </LineChart>
+              </AreaChart>
             </ResponsiveContainer>
           </div>
 
           {error && <p className="mt-3 text-xs text-danger-ink">{error}</p>}
-          <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2 border-t border-line pt-3">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-paper/80 px-4 py-2.5">
             <p className="text-xs text-muted">
-              {selected.fullLabel} highlighted
-              {peak && peak.cases > 0 ? ` · peak in ${peak.label}` : ''}
+              <span className="font-medium text-ink">{selected.fullLabel}</span> highlighted
+              {peak && peak.cases > 0 ? ` · Seasonal peak in ${peak.label}` : ''}
             </p>
-            <p className="tabular-data text-sm font-medium text-ink">
+            <p className="tabular-data text-sm font-semibold text-ink">
               {formatNumber(selectedValue)} model-estimated cases
             </p>
           </div>

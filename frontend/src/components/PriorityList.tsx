@@ -26,7 +26,7 @@ function PriorityList({
 }: PriorityListProps) {
   if (items.length === 0) {
     return (
-      <div className="rounded-md border border-dashed border-line bg-paper px-4 py-6 text-center">
+      <div className="rounded-xl border border-dashed border-line bg-paper/70 px-4 py-7 text-center">
         <p className="text-sm font-medium text-ink">{emptyTitle}</p>
         <p className="mt-1 text-xs text-muted">{emptyBody}</p>
       </div>
@@ -38,23 +38,23 @@ function PriorityList({
       {items.map((item) => (
         <li
           key={item.key}
-          className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0"
+          className="flex items-start justify-between gap-4 py-3.5 first:pt-0 last:pb-0"
         >
           <div className="min-w-0">
             <Link
               to={linkTo}
-              className="rounded text-sm font-medium text-ink underline decoration-line underline-offset-4 transition-colors hover:text-accent hover:decoration-accent focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none"
+              className="rounded text-sm font-semibold text-ink transition-colors hover:text-accent focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none"
             >
               {item.title}
             </Link>
-            <p className="mt-1 text-xs text-muted">{item.subtitle}</p>
+            <p className="mt-1 text-xs leading-5 text-muted">{item.subtitle}</p>
           </div>
 
-          <div className="flex min-w-0 max-w-[50%] shrink-0 flex-col items-end gap-1.5">
+          <div className="flex min-w-0 max-w-[52%] shrink-0 flex-col items-end gap-1.5">
             {item.meta && (
               <p
                 className={`tabular-data text-sm font-semibold ${
-                  item.metaTone === 'warning' ? 'text-signal-low' : 'text-ink'
+                  item.metaTone === 'warning' ? 'text-warn-ink' : 'text-ink'
                 }`}
               >
                 {item.meta}
