@@ -1,20 +1,19 @@
 const config = {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
-  darkMode: 'class',
   theme: {
     extend: {
       colors: {
         brand: {
-          50: '#e3f1f6',
-          100: '#c5e2ec',
-          200: '#93c6d9',
-          300: '#5ba4bf',
-          400: '#2d82a3',
-          500: '#0d5c75',
-          600: '#0a4a5e',
-          700: '#083b4c',
-          800: '#062d3a',
-          900: '#04202a',
+          50: '#e4f4e9',
+          100: '#c6e8d2',
+          200: '#95d3ab',
+          300: '#5fb783',
+          400: '#2d9660',
+          500: '#137a45',
+          600: '#0e6639',
+          700: '#0c5230',
+          800: '#0a4027',
+          900: '#07301e',
         },
         paper: 'rgb(var(--paper-rgb) / <alpha-value>)',
         canvas: 'rgb(var(--canvas-rgb) / <alpha-value>)',
@@ -43,13 +42,14 @@ const config = {
       },
       fontFamily: {
         sans: ['"Instrument Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        display: ['"Instrument Serif"', 'Georgia', 'ui-serif', 'serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       boxShadow: {
         panel:
-          '0 1px 2px rgb(var(--shadow-rgb) / 0.04), 0 6px 20px -4px rgb(var(--shadow-rgb) / 0.06)',
+          '0 1px 2px rgb(var(--shadow-rgb) / 0.05), 0 10px 24px -14px rgb(var(--shadow-rgb) / 0.14)',
         elevated:
-          '0 4px 12px -2px rgb(var(--shadow-rgb) / 0.08), 0 16px 36px -8px rgb(var(--shadow-rgb) / 0.12)',
+          '0 2px 6px rgb(var(--shadow-rgb) / 0.06), 0 28px 50px -20px rgb(var(--shadow-rgb) / 0.24)',
       },
     },
   },

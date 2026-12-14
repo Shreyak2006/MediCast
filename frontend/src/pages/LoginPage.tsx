@@ -82,12 +82,18 @@ function LoginPage() {
   return (
     <main className="flex min-h-screen items-center bg-canvas px-5 py-10 sm:px-8">
       <div className="mx-auto grid w-full max-w-5xl items-center gap-10 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1fr)]">
-        <aside className="hidden rounded-2xl border border-line bg-surface p-8 shadow-panel lg:block">
-          <p className="inline-flex items-center gap-2 text-xs font-semibold text-accent">
-            <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
+        <aside className="relative hidden overflow-hidden rounded-3xl border border-accent/15 bg-gradient-to-br from-accent-soft via-surface to-paper p-8 shadow-panel lg:block">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-8 -top-16 font-display text-[15rem] leading-none text-accent/[0.07]"
+          >
+            +
+          </span>
+          <p className="relative flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-[0.15em] text-accent-dark">
+            <span className="h-px w-5 bg-accent/70" aria-hidden="true" />
             Clinical supply workspace
           </p>
-          <h2 className="mt-4 text-2xl font-semibold leading-snug tracking-tight text-ink">
+          <h2 className="relative mt-4 font-display text-[2rem] font-normal leading-[1.12] text-ink">
             Every stock check backed by seasonal demand.
           </h2>
           <p className="mt-3 text-sm leading-6 text-muted">
@@ -116,7 +122,9 @@ function LoginPage() {
           </Link>
 
           <div className="mt-8">
-            <h1 className="text-3xl font-semibold tracking-tight text-ink">Sign in</h1>
+            <h1 className="display-tight font-display text-[2.7rem] font-normal leading-[1.05] text-ink">
+              Sign in
+            </h1>
             <p className="mt-1.5 text-sm leading-6 text-muted">
               Enter your hospital account credentials to open your workspace.
             </p>

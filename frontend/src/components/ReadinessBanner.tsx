@@ -79,7 +79,9 @@ function ReadinessBanner({ level, title, summary, stats }: ReadinessBannerProps)
                 </span>
                 <span className="text-xs text-muted">30-day cover benchmark</span>
               </div>
-              <p className={`mt-2.5 text-2xl font-semibold tracking-tight sm:text-3xl ${tone.ink}`}>
+              <p
+                className={`mt-2.5 font-display text-[1.85rem] font-normal leading-[1.08] sm:text-[2.25rem] ${tone.ink}`}
+              >
                 {title}
               </p>
               <p className="mt-1 max-w-2xl text-sm leading-6 text-muted">{summary}</p>

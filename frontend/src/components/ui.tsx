@@ -13,7 +13,7 @@ export function BrandMark({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
 
   return (
     <span
-      className={`relative inline-flex shrink-0 items-center justify-center bg-accent text-white shadow-sm dark:text-canvas ${dims}`}
+      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden bg-gradient-to-br from-brand-400 via-accent to-accent-dark text-white shadow-sm ring-1 ring-accent/25 ${dims}`}
       aria-hidden="true"
     >
       <svg viewBox="0 0 24 24" fill="none" className={iconDims}>
@@ -39,12 +39,14 @@ export function PageHeader({ title, description, kicker, actions }: PageHeaderPr
     <header className="flex flex-col gap-4 border-b border-line pb-5 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
       <div className="min-w-0 max-w-2xl">
         {kicker && (
-          <p className="mb-1.5 inline-flex items-center gap-2 text-xs font-semibold text-accent">
-            <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
+          <p className="mb-2 flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-[0.15em] text-accent-dark">
+            <span className="h-px w-6 bg-accent/70" aria-hidden="true" />
             {kicker}
           </p>
         )}
-        <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{title}</h1>
+        <h1 className="display-tight font-display text-[2rem] font-normal leading-[1.1] text-ink sm:text-[2.45rem]">
+          {title}
+        </h1>
         <p className="mt-1.5 text-sm leading-6 text-muted">{description}</p>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2.5">{actions}</div>}
@@ -73,11 +75,11 @@ export function Panel({
 }: PanelProps) {
   return (
     <section
-      className={`rounded-2xl border border-line bg-surface shadow-panel ${className}`}
+      className={`rounded-2xl border border-line/90 bg-surface shadow-panel ${className}`}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line/80 px-5 py-4 sm:px-6 sm:py-5">
         <div className="min-w-0">
-          <h2 id={titleId} className="text-base font-semibold tracking-tight text-ink">
+          <h2 id={titleId} className="text-[15px] font-semibold tracking-tight text-ink">
             {title}
           </h2>
           {description && <p className="mt-1 text-xs leading-5 text-muted">{description}</p>}
@@ -204,7 +206,7 @@ export function StatusBadge({
         : tone === 'danger'
           ? 'bg-danger-bg text-danger-ink ring-danger-line'
           : tone === 'accent'
-            ? 'bg-accent-soft text-accent ring-accent/20'
+            ? 'bg-accent-soft text-accent-dark ring-accent/25'
             : 'bg-paper text-ink ring-line'
 
   return (
@@ -400,7 +402,7 @@ export function IconButton({
   const toneClass =
     tone === 'danger'
       ? 'text-danger-ink hover:border-danger-line hover:bg-danger-bg hover:text-danger-ink'
-      : 'text-muted hover:border-accent/50 hover:bg-paper hover:text-accent'
+      : 'text-muted hover:border-accent/50 hover:bg-accent-soft hover:text-accent-dark'
 
   return (
     <button

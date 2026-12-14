@@ -19,8 +19,6 @@ MediCast/
 └── project_context/    # This documentation
 ```
 
-The implementation record for Profile update history logs, the new Settings page, and dark mode lives in [`PLAN_update_history_settings_theme.md`](PLAN_update_history_settings_theme.md).
-
 For what the Dashboard, Inventory, and Calculator pages display and where each value comes from, see [`pages_README.md`](pages_README.md).
 
 For which states and districts the models actually cover, the tier rules, and how the counts are regenerated, see [`state_district_coverage_README.md`](state_district_coverage_README.md).
@@ -619,7 +617,7 @@ The frontend is a React + Vite + TypeScript application under `frontend/src/`. I
 
 **Connection mode (section 4.8):** the frontend is connected to the backend. Auth, organizations, members, admin actions, inventory, demand rates, and supply plans all call the FastAPI API; only the session token is kept in `localStorage`. Inventory and rates are persisted per hospital in PostgreSQL, and the India map and seasonality are computed by the backend from its model artifacts rather than static frontend fixtures.
 
-**Visual system:** a "clinical ledger" direction — warm paper background, deep pine ink, a single teal accent, IBM Plex Sans for interface text and IBM Plex Mono for dates, codes, and measurements. Surfaces use hairline rules and small radii instead of glassy cards. Shared primitives (`PageHeader`, `Panel`, `Field`, `Button`, `IconButton`, `Input`, `Select`, `Notice`, `StatusBadge`, `SearchInput`) live in `components/ui.tsx`; theme tokens live in `tailwind.config.ts` and `index.css`. Data is shown as counts and units rather than percentages. Organization, Profile, Settings, and Inventory are display-first, with compact icons revealing edit forms. A class-based dark palette keeps the same clinical identity rather than inverting it.
+**Visual system:** a light-only "evergreen & porcelain" direction — a porcelain canvas with a faint green wash, white surfaces, warm pine ink, and one evergreen accent. Instrument Serif carries page and hero titles, Instrument Sans handles interface text, and JetBrains Mono carries dates, codes, and measurements. Surfaces use hairline green-grey rules, soft shadows, and consistent 16px radii; status uses green, amber, and red tokens rather than percentages. Shared primitives (`PageHeader`, `Panel`, `Field`, `Button`, `IconButton`, `Input`, `Select`, `Notice`, `StatusBadge`, `SearchInput`) live in `components/ui.tsx`; theme tokens live in `tailwind.config.ts` and `index.css`. Organization, Profile, Settings, and Inventory are display-first, with compact icons revealing edit forms. Onboarding, Settings, and the marketing page share the same serif display voice and mono micro-labels.
 
 ### 4.1 Structure
 
@@ -641,7 +639,7 @@ frontend/src/
 │   └── search.ts            # Accent-insensitive token search helpers
 ├── components/
 │   ├── ui.tsx               # Shared design primitives (headers, panels, fields, buttons)
-│   ├── NavBar.tsx           # Shared nav bar and profile dropdown
+│   ├── NavBar.tsx           # Workspace sidebar, sticky header, and profile menu
 │   ├── StockLedger.tsx      # Current-stock table with units, rates, and member actions
 │   ├── SupplyPlanTable.tsx  # Disease-grouped supply-plan table
 │   ├── CoverStatus.tsx      # Cover badge with units needed/surplus
@@ -651,8 +649,6 @@ frontend/src/
 ├── context/
 │   ├── auth.ts              # Auth context, user/organization/member types
 │   ├── AuthProvider.tsx     # Server-backed auth state; token in localStorage
-│   ├── ThemeProvider.tsx    # System/light/dark preference and class application
-│   ├── useTheme.ts          # Theme context hook and types
 │   └── useAuth.ts           # Context hook
 ├── data/
 │   └── districts.ts         # Static state -> districts map (sample data)
@@ -667,10 +663,10 @@ frontend/src/
 │   ├── InventoryPage.tsx    # Stock, units, per-case rate editor, and restock queue
 │   ├── CalculatorPage.tsx   # One disease’s plan + backend seasonality chart
 │   ├── ProfilePage.tsx      # Display-first account info, edit icon, and update history
-│   ├── SettingsPage.tsx     # Password form and appearance preference
+│   ├── SettingsPage.tsx     # Password security form
 │   └── AdminPage.tsx        # Member list, join-request dialog, search, and row actions
 ├── App.tsx                  # Routes, guards, and authenticated layout
-└── main.tsx                 # ThemeProvider + AuthProvider + router entry point
+└── main.tsx                 # AuthProvider + router entry point
 ```
 
 ### 4.2 API client
@@ -794,7 +790,7 @@ Flow details:
 5. Logout calls `POST /api/auth/logout` to delete the server-side session, clears the token, and navigates to `/`.
 6. The NavBar shows links to Dashboard, Inventory, Calculate, and Organization when the user has one, highlights the active link, and opens a profile dropdown with Profile, Settings, and Logout. The dropdown closes on an outside click or Escape.
 7. `/profile` shows account details first; a small edit icon reveals the name/email form (`PUT /api/auth/me`). Below it, **Update history** calls `GET /api/logs/me` and shows numeric totals, per-section counts, and a searchable timeline of the user's changes. The timeline refreshes automatically after a successful profile save.
-8. `/settings` holds the password form and the appearance preference. Password editing uses `POST /api/auth/change-password`, validates that the new password is at least 8 characters and matches its confirmation, and records a `security` update without logging the password. Appearance offers System, Light, and Dark native radios; the choice is saved only in `localStorage` as `medicast-theme` and applied to the root element before first paint.
+8. `/settings` holds the password form. Password editing uses `POST /api/auth/change-password`, validates that the new password is at least 8 characters and matches its confirmation, and records a `security` update without logging the password. MediCast is light-only; there is no appearance preference to persist.
 9. `/organization-info` shows the organization record and member list; admins edit every organization field via `PUT /api/organizations/me`. Members see a Leave Organization button that posts to `/api/organizations/me/leave` and redirects to `/organization`; admins do not see this button.
 
 ### 4.7 Analytics and inventory permissions
@@ -835,11 +831,9 @@ helpers in `src/api/` call the backend, `AuthProvider` restores the session from
 `App.tsx` apply in both development and production. Start the backend and
 PostgreSQL before using the app.
 
-Two values are persisted in `localStorage`: the opaque session token
-(`medicast.token`) and the local theme preference (`medicast-theme`). Auth state,
-membership, inventory, update history, and join requests are always read from
-the server. Theme is the only preference kept purely in the browser; it is never
-sent to the API or written to the update log. Inventory lives in the PostgreSQL
+One value is persisted in `localStorage`: the opaque session token
+(`medicast.token`). Auth state, membership, inventory, update history, and join
+requests are always read from the server. Inventory lives in the PostgreSQL
 `medicines` table, scoped to the signed-in user's hospital, and survives backend
 restarts.
 

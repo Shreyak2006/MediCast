@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
-import { useTheme } from '../context/useTheme'
 import { BrandMark, CloseIcon, IconButton, MenuIcon } from './ui'
 
 const SIDEBAR_STORAGE_KEY = 'medicast-sidebar-collapsed'
@@ -137,7 +136,6 @@ function readCollapsedState() {
 
 export function WorkspaceShell({ children }: { children: ReactNode }) {
   const { user, organization, role, logout } = useAuth()
-  const { resolvedTheme, setTheme } = useTheme()
   const { pathname } = useLocation()
   const menuRef = useRef<HTMLDivElement>(null)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
@@ -206,12 +204,36 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const routeTitle = ROUTE_TITLES[pathname] ?? 'Workspace'
   const orgLocation = [organization?.district, organization?.state].filter(Boolean).join(', ')
 
+  function renderNavLink(item: NavItem, compact: boolean, onNavigate?: () => void) {
+    const Icon = item.icon
+    return (
+      <NavLink
+        key={item.to}
+        to={item.to}
+        onClick={onNavigate}
+        title={compact ? item.label : undefined}
+        className={({ isActive }) =>
+          `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors motion-reduce:transition-none ${
+            compact ? 'justify-center px-2' : ''
+          } ${
+            isActive
+              ? 'bg-accent text-white shadow-sm'
+              : 'text-muted hover:bg-accent-soft hover:text-accent-dark'
+          }`
+        }
+      >
+        <Icon className="h-4 w-4 shrink-0" />
+        {!compact && <span className="truncate">{item.label}</span>}
+      </NavLink>
+    )
+  }
+
   function renderSidebarContent(compact: boolean, onNavigate?: () => void) {
     return (
       <div className="flex h-full flex-col">
         {/* Brand header */}
         <div
-          className={`flex h-14 shrink-0 items-center border-b border-line px-3.5 ${
+          className={`flex h-16 shrink-0 items-center border-b border-line px-4 ${
             compact ? 'justify-center' : 'justify-between gap-2'
           }`}
         >
@@ -223,8 +245,13 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
           >
             <BrandMark size="sm" />
             {!compact && (
-              <span className="truncate text-base font-semibold tracking-tight text-ink">
-                MediCast
+              <span className="flex min-w-0 flex-col leading-tight">
+                <span className="truncate text-[15px] font-bold tracking-tight text-ink">
+                  MediCast
+                </span>
+                <span className="truncate text-[10px] font-semibold tracking-wide text-muted">
+                  Supply forecasting
+                </span>
               </span>
             )}
           </NavLink>
@@ -234,7 +261,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
               onClick={toggleCollapsed}
               aria-label="Collapse sidebar"
               title="Collapse sidebar"
-              className="hidden h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-paper hover:text-ink lg:inline-flex motion-reduce:transition-none"
+              className="hidden h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-accent-soft hover:text-accent-dark lg:inline-flex motion-reduce:transition-none"
             >
               <CollapseIcon collapsed={false} />
             </button>
@@ -247,12 +274,13 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             compact ? (
               <div
                 title={`${organization.name}${orgLocation ? ` · ${orgLocation}` : ''} (${organization.code})`}
-                className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-paper font-mono text-xs font-semibold text-accent"
+                className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl border border-accent/20 bg-accent-soft font-mono text-xs font-semibold text-accent-dark"
               >
                 {getInitials(organization.name)}
               </div>
             ) : (
-              <div className="rounded-xl border border-line bg-paper/80 p-3">
+              <div className="relative overflow-hidden rounded-xl border border-line bg-gradient-to-br from-accent-soft/90 to-paper p-3 pl-4">
+                <span className="absolute inset-y-2 left-0 w-1 rounded-full bg-accent/70" aria-hidden="true" />
                 <div className="flex items-start justify-between gap-2">
                   <p className="truncate text-xs font-semibold text-ink" title={organization.name}>
                     {organization.name}
@@ -269,7 +297,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                   </p>
                 )}
                 <div className="mt-2 flex items-center justify-between gap-2 border-t border-line/70 pt-2">
-                  <span className="tabular-data text-[11px] font-medium text-accent">
+                  <span className="tabular-data text-[11px] font-semibold text-accent-dark">
                     {organization.code}
                   </span>
                   {role && (
@@ -302,30 +330,13 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
 
         {/* Navigation links */}
         <nav aria-label="Main" className="flex-1 space-y-1 overflow-y-auto p-2.5">
+          {!compact && (
+            <p className="px-3 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+              Workspace
+            </p>
+          )}
           {organization ? (
-            navItems.map((item) => {
-              const Icon = item.icon
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  onClick={onNavigate}
-                  title={compact ? item.label : undefined}
-                  className={({ isActive }) =>
-                    `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors motion-reduce:transition-none ${
-                      compact ? 'justify-center px-2' : ''
-                    } ${
-                      isActive
-                        ? 'bg-accent-soft text-accent shadow-xs'
-                        : 'text-muted hover:bg-paper hover:text-ink'
-                    }`
-                  }
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  {!compact && <span className="truncate">{item.label}</span>}
-                </NavLink>
-              )
-            })
+            navItems.map((item) => renderNavLink(item, compact, onNavigate))
           ) : (
             <NavLink
               to="/organization"
@@ -336,8 +347,8 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                   compact ? 'justify-center px-2' : ''
                 } ${
                   isActive
-                    ? 'bg-accent-soft text-accent'
-                    : 'text-muted hover:bg-paper hover:text-ink'
+                    ? 'bg-accent text-white shadow-sm'
+                    : 'text-muted hover:bg-accent-soft hover:text-accent-dark'
                 }`
               }
             >
@@ -349,13 +360,16 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
 
         {/* Bottom utility links */}
         <div className="space-y-1 border-t border-line p-2.5">
+          {!compact && (
+            <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Account</p>
+          )}
           {compact && !onNavigate && (
             <button
               type="button"
               onClick={toggleCollapsed}
               aria-label="Expand sidebar"
               title="Expand sidebar"
-              className="hidden w-full items-center justify-center rounded-xl px-2 py-2.5 text-muted transition-colors hover:bg-paper hover:text-ink lg:flex motion-reduce:transition-none"
+              className="hidden w-full items-center justify-center rounded-xl px-2 py-2.5 text-muted transition-colors hover:bg-accent-soft hover:text-accent-dark lg:flex motion-reduce:transition-none"
             >
               <CollapseIcon collapsed />
             </button>
@@ -370,8 +384,8 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                   compact ? 'justify-center px-2' : ''
                 } ${
                   isActive
-                    ? 'bg-accent-soft text-accent'
-                    : 'text-muted hover:bg-paper hover:text-ink'
+                    ? 'bg-accent text-white shadow-sm'
+                    : 'text-muted hover:bg-accent-soft hover:text-accent-dark'
                 }`
               }
             >
@@ -388,8 +402,8 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                 compact ? 'justify-center px-2' : ''
               } ${
                 isActive
-                  ? 'bg-accent-soft text-accent'
-                  : 'text-muted hover:bg-paper hover:text-ink'
+                  ? 'bg-accent text-white shadow-sm'
+                  : 'text-muted hover:bg-accent-soft hover:text-accent-dark'
               }`
             }
           >
@@ -402,11 +416,11 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-screen bg-canvas">
+    <div className="flex min-h-screen">
       {/* Desktop collapsible sidebar */}
       <aside
         className={`sticky top-0 hidden h-screen shrink-0 border-r border-line bg-surface transition-[width] duration-200 lg:block motion-reduce:transition-none ${
-          isCollapsed ? 'w-[76px]' : 'w-64'
+          isCollapsed ? 'w-[76px]' : 'w-[17rem]'
         }`}
       >
         {renderSidebarContent(isCollapsed)}
@@ -436,7 +450,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
 
       {/* Main content area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-line bg-surface/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-line/80 bg-surface/85 px-4 backdrop-blur-md sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <IconButton
               label="Open navigation menu"
@@ -447,35 +461,20 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             >
               <MenuIcon />
             </IconButton>
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="text-sm font-semibold text-ink">{routeTitle}</span>
-              {organization?.state && (
-                <span className="hidden rounded-full border border-line bg-paper px-2.5 py-0.5 text-xs font-medium text-muted sm:inline-flex">
-                  {organization.state}
-                </span>
-              )}
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-ink">{routeTitle}</p>
+              <p className="hidden truncate text-[11px] text-muted sm:block">
+                {organization?.name ?? 'No facility linked'}
+              </p>
             </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-              aria-label={`Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'} theme`}
-              title={`Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'} theme`}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors hover:border-accent/40 hover:bg-paper hover:text-ink motion-reduce:transition-none"
-            >
-              {resolvedTheme === 'dark' ? (
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className="h-4 w-4" aria-hidden="true">
-                  <circle cx="10" cy="10" r="3.25" />
-                  <path strokeLinecap="round" d="M10 2.5v1.5M10 16v1.5M2.5 10H4M16 10h1.5M4.7 4.7l1.1 1.1M14.2 14.2l1.1 1.1M15.3 4.7l-1.1 1.1M5.8 14.2l-1.1 1.1" />
-                </svg>
-              ) : (
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className="h-4 w-4" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M15.8 12.3A6.5 6.5 0 0 1 7.7 4.2a6.5 6.5 0 1 0 8.1 8.1Z" />
-                </svg>
-              )}
-            </button>
+            {organization?.state && (
+              <span className="hidden rounded-full border border-line bg-paper px-2.5 py-1 text-xs font-medium text-muted sm:inline-flex">
+                {organization.state}
+              </span>
+            )}
 
             <div ref={menuRef} className="relative">
               <button
@@ -484,9 +483,9 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                 aria-label="Open profile menu"
                 aria-haspopup="menu"
                 aria-expanded={isMenuOpen}
-                className="flex items-center gap-2 rounded-xl border border-line bg-surface p-1 pr-2.5 transition-colors hover:bg-paper focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none"
+                className="flex items-center gap-2 rounded-xl border border-line bg-surface p-1 pr-2.5 transition-colors hover:border-accent/30 hover:bg-accent-soft/50 focus:ring-2 focus:ring-accent/20 focus:outline-none motion-reduce:transition-none"
               >
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent-soft text-xs font-semibold text-accent">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-xs font-semibold text-white">
                   {getInitials(user?.name)}
                 </span>
                 <span className="hidden max-w-28 truncate text-sm font-medium text-ink sm:block">
@@ -519,7 +518,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                       to="/profile"
                       role="menuitem"
                       onClick={() => setIsMenuOpen(false)}
-                      className="block rounded-lg px-3 py-2 text-sm text-ink transition-colors hover:bg-paper motion-reduce:transition-none"
+                      className="block rounded-lg px-3 py-2 text-sm text-ink transition-colors hover:bg-accent-soft hover:text-accent-dark motion-reduce:transition-none"
                     >
                       Profile
                     </NavLink>
@@ -528,7 +527,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                     to="/settings"
                     role="menuitem"
                     onClick={() => setIsMenuOpen(false)}
-                    className="block rounded-lg px-3 py-2 text-sm text-ink transition-colors hover:bg-paper motion-reduce:transition-none"
+                    className="block rounded-lg px-3 py-2 text-sm text-ink transition-colors hover:bg-accent-soft hover:text-accent-dark motion-reduce:transition-none"
                   >
                     Settings
                   </NavLink>
@@ -551,7 +550,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 outline-none sm:px-6 sm:py-8 lg:px-8"
+          className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 outline-none sm:px-6 sm:py-8 lg:px-10"
         >
           {children}
         </main>
