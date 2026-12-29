@@ -34,6 +34,14 @@ function CalculatorIcon({ className = 'h-4 w-4' }: { className?: string }) {
   )
 }
 
+function TransfersIcon({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className={className} aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4 7h12m0 0-3-3m3 3-3 3M16 13H4m0 0 3-3m-3 3 3 3" />
+    </svg>
+  )
+}
+
 function OrganizationIcon({ className = 'h-4 w-4' }: { className?: string }) {
   return (
     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" className={className} aria-hidden="true">
@@ -101,6 +109,7 @@ type NavItem = {
 const WORKSPACE_NAV: NavItem[] = [
   { to: '/dashboard', label: 'Dashboard', icon: DashboardIcon },
   { to: '/inventory', label: 'Inventory', icon: InventoryIcon },
+  { to: '/transfers', label: 'Transfers', icon: TransfersIcon },
   { to: '/calculator', label: 'Calculator', icon: CalculatorIcon },
   { to: '/organization-info', label: 'Organization', icon: OrganizationIcon },
 ]
@@ -118,6 +127,7 @@ function getInitials(name: string | undefined) {
 const ROUTE_TITLES: Record<string, string> = {
   '/dashboard': 'Operations overview',
   '/inventory': 'Stock ledger & rates',
+  '/transfers': 'Stock transfers',
   '/calculator': 'Scenario planner',
   '/organization-info': 'Facility record',
   '/organization': 'Facility setup',

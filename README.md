@@ -4,6 +4,8 @@ MediCast is a hospital supply-planning application for disease-driven medicine r
 
 The system is built for planning and operational visibility. It is **not** a clinical decision system and it does not replace hospital protocols, surveillance reports, or procurement review.
 
+For a complete, file-by-file inventory of every derived value and how it is calculated, see [FINAL_REPORT.md](FINAL_REPORT.md).
+
 ## What the project does
 
 MediCast answers four practical questions:
@@ -377,6 +379,7 @@ This confirms the UI compiles against the current API/types.
 
 ## Useful docs
 
+- `EXECUTION_FLOWS.md` - step-by-step execution flows (with Mermaid flowcharts) for every part of the app and offline pipeline
 - `project_context/README.md` - architecture and full backend/frontend context
 - `project_context/pages_README.md` - Dashboard/Inventory/Calculator behavior
 - `project_context/state_district_coverage_README.md` - model coverage (generated)

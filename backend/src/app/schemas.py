@@ -270,3 +270,65 @@ class UpdateLogResponse(BaseModel):
     last_updated_at: str | None = None
     by_section: list[SectionCount]
     entries: list[UpdateLogEntry]
+
+
+TransferStatus = Literal[
+    "requested",
+    "accepted",
+    "dispatched",
+    "received",
+    "rejected",
+    "cancelled",
+]
+
+
+class SurplusOffer(BaseModel):
+    supplier_hospital_id: int
+    supplier_hospital_name: str
+    supplier_state: str
+    supplier_district: str | None = None
+    supplier_medicine_id: int
+    supplier_medicine: str
+    supplier_unit: str
+    requester_medicine_id: int
+    requester_medicine: str
+    requester_unit: str
+    requester_shortfall: int
+    available_surplus: int
+
+
+class TransferCreate(BaseModel):
+    from_hospital_id: int
+    from_medicine_id: int
+    to_medicine_id: int
+    quantity: int = Field(gt=0)
+
+
+class TransferRecord(BaseModel):
+    id: int
+    from_hospital_id: int
+    from_hospital_name: str
+    from_hospital_state: str | None = None
+    from_hospital_district: str | None = None
+    to_hospital_id: int
+    to_hospital_name: str
+    to_hospital_state: str | None = None
+    to_hospital_district: str | None = None
+    from_medicine_id: int
+    to_medicine_id: int
+    medicine: str
+    unit: str
+    quantity: int
+    status: TransferStatus
+    created_at: str
+    accepted_at: str | None = None
+    dispatched_at: str | None = None
+    received_at: str | None = None
+    rejected_at: str | None = None
+    cancelled_at: str | None = None
+
+
+class TransfersOverview(BaseModel):
+    incoming: list[TransferRecord]
+    outgoing: list[TransferRecord]
+

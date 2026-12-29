@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .routers import admin, analytics, auth, inventory, logs, organizations, supply_plan
+from .routers import admin, analytics, auth, inventory, logs, organizations, supply_plan, transfers
 
 app = FastAPI()
 
@@ -19,6 +19,7 @@ app.include_router(auth.router)
 app.include_router(organizations.router)
 app.include_router(admin.router)
 app.include_router(logs.router)
+app.include_router(transfers.router)
 
 
 @app.get("/")

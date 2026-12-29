@@ -3,8 +3,6 @@ import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { getSupplyPlan } from '../api/inventory'
 import type { SupplyPlan } from '../api/inventory'
-import IndiaDengueMap from '../components/IndiaDengueMap'
-import SeasonalityChart from '../components/SeasonalityChart'
 import SupplyPlanTable from '../components/SupplyPlanTable'
 import { Button, Field, Notice, PageHeader, Panel, Select } from '../components/ui'
 import { useAuth } from '../context/useAuth'
@@ -46,18 +44,9 @@ function CalculatorPage() {
   const [plan, setPlan] = useState<SupplyPlan | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
-  const [showMethod, setShowMethod] = useState(false)
   const resultSectionRef = useRef<HTMLElement | null>(null)
   const resultHeadingRef = useRef<HTMLHeadingElement | null>(null)
   const startDate = new Date().toLocaleDateString('en-CA')
-  const startMonth = {
-    key: startDate.slice(0, 7),
-    label: new Date().toLocaleDateString('en-US', { month: 'short' }),
-    fullLabel: new Date().toLocaleDateString('en-US', {
-      month: 'short',
-      year: 'numeric',
-    }),
-  }
   const stateLabel = organization?.state || 'All states'
   const horizonDays = Number(days)
 
@@ -280,41 +269,6 @@ function CalculatorPage() {
                   </ul>
                 </section>
               )}
-
-              <section className="rounded-xl border border-line bg-paper/60">
-                <button
-                  type="button"
-                  aria-expanded={showMethod}
-                  aria-controls="calc-method"
-                  onClick={() => setShowMethod((open) => !open)}
-                  className="flex w-full items-center justify-between gap-2 px-5 py-3 text-left text-sm font-medium text-ink"
-                >
-                  How this was calculated
-                  <span className={`inline-flex text-muted transition-transform ${showMethod ? 'rotate-90' : ''}`} aria-hidden="true">
-                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" className="h-4 w-4">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 4l4 4-4 4" />
-                    </svg>
-                  </span>
-                </button>
-                {showMethod && (
-                  <div id="calc-method" className="space-y-6 border-t border-line px-5 py-4">
-                    <p className="text-xs leading-5 text-muted">
-                      We estimate cases from a seasonal model, then multiply by how much of each medicine a typical case uses. Typical seasonal shape, not observed cases.
-                    </p>
-                    {disease === 'dengue' && (
-                      <>
-                        <SeasonalityChart
-                          state={organization?.state}
-                          disease="dengue"
-                          highlightMonth={startMonth.key}
-                          showMonthSelector={false}
-                        />
-                        <IndiaDengueMap month={startMonth} selectedState={organization?.state} />
-                      </>
-                    )}
-                  </div>
-                )}
-              </section>
 
               <p className="text-xs leading-5 text-muted">Per-case amounts are provisional until your hospital verifies them.</p>
             </div>

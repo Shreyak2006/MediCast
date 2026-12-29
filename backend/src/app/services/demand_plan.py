@@ -1,5 +1,6 @@
 """Build a per-disease supply plan from hospital inventory and demand rates.
 
+
 A disease case consumes many items. Each row in ``medicine_demand_rates`` says
 how many units of one medicine a case needs, and what share of cases the rate
 applies to (for example severe cases only). The plan multiplies the forecast

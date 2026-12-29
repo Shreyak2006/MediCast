@@ -5,7 +5,7 @@ A record of the backend repair, type-safety cleanup, test updates, and documenta
 ---
 
 ## 1. Fixed the failing backend errors
-
+  
 The failures came from three separate problems:
 
 1. The local database was missing the `005` inventory changes.

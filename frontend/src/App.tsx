@@ -14,6 +14,7 @@ import OrganizationPage from './pages/OrganizationPage'
 import ProfilePage from './pages/ProfilePage'
 import SettingsPage from './pages/SettingsPage'
 import SignupPage from './pages/SignupPage'
+import TransfersPage from './pages/TransfersPage'
 
 function LoadingScreen() {
   return (
@@ -112,6 +113,7 @@ function App() {
             <Route element={<RequireOrganization />}>
               <Route path="dashboard" element={<DashboardPage />} />
               <Route path="inventory" element={<InventoryPage />} />
+              <Route path="transfers" element={<TransfersPage />} />
               <Route path="calculator" element={<CalculatorPage />} />
               <Route path="profile" element={<ProfilePage />} />
               <Route path="organization-info" element={<OrganizationInfoPage />} />
